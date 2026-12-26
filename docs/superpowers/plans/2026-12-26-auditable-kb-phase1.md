@@ -1,4 +1,4 @@
-# 可审计知识账本 Phase 1 实施计划 v2（P−1 合同冻结 + P0 账本内核 + P1 查询视图）
+# 可审计知识账本 Phase 1 实施计划 v3（P−1 合同冻结 + P0 账本内核 + P1 查询视图）
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-26-auditable-kb-upgrade-design.md`
 
-**GPT 评审证据：** 设计 R1 `docs/superpowers/gpt-reviews/2026-12-26-kb-upgrade-design-reply.md`（approve-with-changes，B01–B04 已进 spec v2）；计划 R1 `…/2026-12-26-kb-phase1-plan-reply.md`（approve-with-changes，B01–B04 由本 v2 关闭，I01–I07 采纳）。
+**GPT 评审证据：** 设计 R1 `docs/superpowers/gpt-reviews/2026-12-26-kb-upgrade-design-reply.md`；计划 R1 `…/2026-12-26-kb-phase1-plan-reply.md`；计划 R2 `…/2026-12-26-kb-phase1-plan-v2-reply.md`（approve-with-changes：B01-R2 损坏标记 fail-closed+恢复逐文件 sha 校验+同 txid 内容绑定+持久化顺序；B03-R2 准入覆盖新增实体+最终全图+合格证据谓词——本计划 v3 关闭，并含 advisor 指出的"全替换完成后、日志追加前崩溃"回执窗口修复：恢复按内容 identity 判 COMMITTED_RECOVERED / ROLLED_BACK / FAIL_CLOSED）。
 
 ## Global Constraints
 
@@ -20,19 +20,19 @@
 - **身份摘要 manifest-v1**：`ledger_identity_sha = sha256(canonical([{path,bytes,sha256}×7 固定序]))`，绑定文件边界与长度（GPT R02）；`build.py` 另写 `contract_bundle_sha256` 覆盖五份契约（GPT R07）。
 - ID 一律 `<PREFIX>:<doc>:<slug>`，无 uuid4/墙钟；ID 前缀段必须等于类型的 prefix（BAD_PREFIX，GPT I03）。
 - **校验器先于第一次写入存在**；**结构性引用完整性在 P0（HARD）**：ref_fields 存在性+目标类型（GPT B02）；语义/质量检查留 P2/P3 audit。
-- **证据准入**（GPT B03）：→SUPPORTED 需 ≥1 合法 SUPPORTS 入边；→VERIFIED 在 P1 锁定（机制未实现）；→REFUTED 需 ≥1 REFUTES 边；REFUTED→SUPPORTED 需 `reinstate_basis` 且边只增不删。
+- **证据准入**（GPT B03 + PLAN-R2 B03-R2）：同一准入门用于 `support_updates` 与 `add_entities` 里新建的 Claim，且在**最终拟提交全图**上判定。→SUPPORTED/→REFUTED 需 ≥1 条**合格证据边**（ONTOLOGY-legal 关系且源实体通过 qualify 谓词：MetricResult.evidence_state==AVAILABLE / EvidenceArtifact.sha256 为 64 位小写十六进制 / LiteratureSource.verify_state==VERIFIED / LeaderboardSnapshot.score 非空 / Submission.prediction_artifact_ref 可解析；ExperimentRun、LearningResource 等**不算**合格证据源——仅存在关系边≠证据充分）；→VERIFIED 在 P1 锁定（VERIFIED_LOCKED_P1）；REFUTED→SUPPORTED 需 `reinstate_basis` 且边只增不删。**CHAIN_COMPLETE 仅表示证据链结构完整，不代表工件内容已获独立核验**（输出必须带该声明）。
 - **ART 不可变**：已存在 EvidenceArtifact 的 id 以不同 sha256/path 再登记 → ART_IDENTITY_CONFLICT 拒绝（GPT B03/B04）。
-- **事务恢复**：暂存目录 `.staging-<txid>/` + 提交标记 `.commit-<txid>.json` + 事务日志 `.transactions.jsonl`；load 前自动 recover——标记+完整暂存→补完替换，仅暂存→丢弃；重启后只会看到完整旧态或完整新态（GPT B01）。
+- **事务恢复**（GPT B01 + PLAN-R2 B01-R2 + advisor 回执窗口）：暂存目录 `.staging-<txid>/` + 提交标记 `.commit-<txid>.json`（字段 `transaction_id/plan_digest/previous_sha/new_sha/staging/files`，files 为 7 文件新 sha256 manifest）+ 事务日志 `.transactions.jsonl` + 排他锁 `.lock`。持久化顺序：暂存写全 → 写标记 → 逐文件 os.replace → 追加日志 → 删标记 → 清暂存。recover 在读/写前持锁执行，**状态由内容 identity 判定而非暂存文件是否存在**：逐文件校验——目标 sha256 已等于新 manifest 的跳过；否则暂存文件须校验等于新 manifest 才替换；全部可补完则替换后 `identity==new_sha → COMMITTED_RECOVERED`（已登记则只清理）；不可补完且 `identity==previous_sha → ROLLED_BACK_INCOMPLETE_STAGING`；两者皆非 → **fail-closed 抛 LedgerError UNRECOVERABLE_MIXED_STATE**（标记与暂存保留，禁止读写）。**标记损坏 → fail-closed（保留标记不删，禁止继续读写）**；日志已有同 txid 的 COMMITTED\* → 只清理不重复记日志；同 txid 重放必须 plan_digest 相同，否则 TXID_REUSE_CONFLICT；无标记遗弃暂存 → 丢弃。load/validate/query/commit 均经同一锁，恢复期间无中间态被观察。
 - 全部输出 byte-deterministic（`sort_keys`、无时间戳）；查询/校验使用同一恢复后快照。
 - 测试输入三类分离（GPT I06）：共享正向 fixture / 独立负例（各测试内联）/ 真实冻结样本（T10 独立脚本，不复用 fixture 构造代码）。
 - pytest 自动入 CI；文档中文；分支 `upgrade/auditable-kb`；每任务结束全绿并提交。
 
 ## Review Focus
 
-1. **中断一致性**：替换中途崩溃/重启后，读者只会得到完整旧态或完整新态，绝不出现 7 文件新旧混合 → T7 `test_interrupt_mid_swap_recovers_to_new_state`、`test_incomplete_swap_on_reboot_recovers`。
-2. **重复提交**：回执丢失后同 transaction_id 重放 → 幂等返回已登记 new_sha，不重复登记实体 → T7 `test_replay_after_commit_is_idempotent`。
-3. **证据状态不可空升**：无证据边的 UNSUPPORTED→SUPPORTED、无条件→VERIFIED、无 REFUTES→REFUTED 全部拒绝 → T6 `test_admission_*`。
-4. **证据链诚实**：支持链必须报告 CHAIN_COMPLETE / CHAIN_INCOMPLETE / UNSUPPORTED 三态，环必须截断标注，不得把链缺失渲染成正常结束 → T8 `test_chain_status_*`。
+1. **中断一致性**：替换中途崩溃/重启后，读者只会得到完整旧态或完整新态，绝不出现 7 文件新旧混合；回执丢失窗口（全替换完、日志追加前崩溃）必须按内容补记 COMMITTED_RECOVERED，不得记成 ROLLED_BACK；损坏标记与无恢复依据的混合态必须 fail-closed 拒绝读写而非删标记继续 → T7 `test_interrupt_mid_swap_recovers_to_new_state`、`test_crash_after_full_swap_before_log_recovers_committed`、`test_corrupt_marker_fails_closed`、`test_unrecoverable_mixed_state_fails_closed`。
+2. **重复提交**：回执丢失后同 transaction_id 同内容重放 → 幂等返回已登记 new_sha；同 txid 不同内容 → TXID_REUSE_CONFLICT → T7 `test_commit_and_idempotent_replay`、`test_txid_reuse_with_different_content_refused`。
+3. **证据状态不可空升**：无合格证据边的 UNSUPPORTED→SUPPORTED（含 add_entities 直接建 SUPPORTED/REFUTED/VERIFIED）、无条件→VERIFIED、无 REFUTES→REFUTED、非合格证据源（evidence_state!=AVAILABLE 的 RES、坏 sha 的 ART）全部拒绝 → T6 `test_admission_*`、`test_entity_created_*`、`test_non_qualifying_evidence_source_refused`。
+4. **证据链诚实**：支持链必须报告 CHAIN_COMPLETE / CHAIN_INCOMPLETE / UNSUPPORTED 三态，CHAIN_COMPLETE 必须附"结构完整≠内容已核验"声明，环必须截断标注，不得把链缺失渲染成正常结束 → T8 `test_chain_status_and_walk`、`test_chain_complete_carries_disclaimer`、`test_cycle_terminated`。
 5. **规范 JSON**：重复键/NaN/Infinity/根非对象全部拒载 → T4 `test_strict_parse_*`。
 
 ---
@@ -450,6 +450,16 @@ def test_kernel_contracts_sections():
     q = kc["query"]
     assert set(q["views"]) == {"active_claim_ids", "default_visible_claim_ids", "actionable_claim_ids"}
     assert set(q["support_chain_statuses"]) == {"CHAIN_COMPLETE", "CHAIN_INCOMPLETE", "UNSUPPORTED"}
+    assert "结构完整" in q["chain_complete_disclaimer"] and "不代表" in q["chain_complete_disclaimer"]
+    assert adm["applies_to"] == ["support_updates", "add_entities", "final_staged_graph"]
+    assert adm["qualifying_evidence"]["MetricResult"]["equals"] == "AVAILABLE"
+    rec = tx["recovery"]
+    assert rec["corrupt_marker"] == "FAIL_CLOSED"
+    assert "per_file_target_sha256" in rec["verify"]
+    assert tx["lock"] == "kb/data/.lock"
+    assert tx["marker_fields"] == ["transaction_id", "plan_digest", "previous_sha", "new_sha", "staging", "files"]
+    assert tx["same_txid_digest_binding"] == "TXID_REUSE_CONFLICT"
+    assert tx["tx_log_statuses"]["committed"] == ["COMMITTED", "COMMITTED_RECOVERED"]
 
 
 def test_belief_weights_uncalibrated():
@@ -493,16 +503,36 @@ def test_f2r_protocol():
     "states": ["REJECTED_PRE_COMMIT", "INTERRUPTED_PENDING_RECOVERY", "COMMITTED", "COMMITTED_IDEMPOTENT"],
     "staging_dir": "kb/data/.staging-<txid>/",
     "commit_marker": "kb/data/.commit-<txid>.json",
+    "marker_fields": ["transaction_id", "plan_digest", "previous_sha", "new_sha", "staging", "files"],
     "tx_log": "kb/data/.transactions.jsonl",
-    "recovery_policy": "RECOVER_ON_LOAD: marker+intact staging -> finish swap (idempotent per-file); staging incomplete or identity mismatch -> discard staging and roll back; abandoned staging without marker -> discard; readers only ever see complete old or complete new state",
-    "interruption_contract": "swap failure leaves marker+staging for recovery; caller gets INTERRUPTED_PENDING_RECOVERY; next load completes or rolls back",
-    "idempotency": "same transaction_id already COMMITTED in tx_log -> return logged new_sha, no writes",
+    "tx_log_statuses": {"committed": ["COMMITTED", "COMMITTED_RECOVERED"], "rolled_back": ["ROLLED_BACK_INCOMPLETE_STAGING"], "committed_prefix": "COMMITTED"},
+    "lock": "kb/data/.lock",
+    "same_txid_digest_binding": "TXID_REUSE_CONFLICT",
+    "persistence_order": ["write staging files", "write commit marker", "os.replace per file in file_order", "append tx log", "unlink marker", "remove staging"],
+    "recovery": {
+      "runs": "under lock, before every read/write (load_ledger/apply_plan)",
+      "verify": "per_file_target_sha256: skip target already == new manifest; replace only staged file verified == new manifest; then decide by content identity: identity==new_sha -> COMMITTED_RECOVERED (if not logged) or CLEANUP_AFTER_LOGGED_COMMIT; identity==previous_sha -> ROLLED_BACK_INCOMPLETE_STAGING; else fail-closed",
+      "corrupt_marker": "FAIL_CLOSED",
+      "unknown_state": "FAIL_CLOSED (LedgerError UNRECOVERABLE_MIXED_STATE; marker+staging kept; no read/write until resolved)",
+      "abandoned_staging": "discard without marker"
+    },
+    "interruption_contract": "swap failure leaves marker+staging for recovery; caller gets INTERRUPTED_PENDING_RECOVERY; log-append crash is resolved by content identity on next recovery; next load decides by content identity",
+    "idempotency": "same transaction_id + same plan_digest already COMMITTED* in tx_log -> return logged new_sha, no writes; different plan_digest -> TXID_REUSE_CONFLICT",
     "art_immutability": "EvidenceArtifact id re-registered with different sha256/path -> ART_IDENTITY_CONFLICT",
     "admission": {
-      "to_SUPPORTED": "staged graph must contain >=1 ontology-legal SUPPORTS edge to the claim",
+      "applies_to": ["support_updates", "add_entities", "final_staged_graph"],
+      "qualifying_evidence": {
+        "MetricResult": {"field": "evidence_state", "equals": "AVAILABLE"},
+        "EvidenceArtifact": {"field": "sha256", "regex": "^[0-9a-f]{64}$"},
+        "LiteratureSource": {"field": "verify_state", "equals": "VERIFIED"},
+        "LeaderboardSnapshot": {"field": "score", "nonempty": true},
+        "Submission": {"field": "prediction_artifact_ref", "resolvable": true}
+      },
+      "to_SUPPORTED": "staged graph must contain >=1 ontology-legal SUPPORTS edge to the claim whose source satisfies qualifying_evidence",
       "to_VERIFIED": "VERIFIED_LOCKED_P1 (verification mechanism not implemented)",
-      "to_REFUTED": "staged graph must contain >=1 ontology-legal REFUTES edge to the claim",
-      "REFUTED_to_SUPPORTED": "update must carry reinstate_basis; REFUTES edges are append-only, never removed"
+      "to_REFUTED": "staged graph must contain >=1 ontology-legal REFUTES edge to the claim whose source satisfies qualifying_evidence",
+      "REFUTED_to_SUPPORTED": "update must carry reinstate_basis; REFUTES edges are append-only, never removed",
+      "entity_creation": "claims created via add_entities with SUPPORTED/REFUTED/VERIFIED go through the same admission on the final staged graph"
     }
   },
   "query": {
@@ -512,7 +542,8 @@ def test_f2r_protocol():
       "actionable_claim_ids": "Phase 3+（治理规则+belief 接入后实现）"
     },
     "support_chain_statuses": ["CHAIN_COMPLETE", "CHAIN_INCOMPLETE", "UNSUPPORTED"],
-    "chain_semantics": "受控遍历到 EvidenceArtifact=COMPLETE；只有非工件证据=INCOMPLETE；无 SUPPORTS 入边=UNSUPPORTED；环用 visited 截断并标注 CYCLE_CUT"
+    "chain_semantics": "受控遍历到 EvidenceArtifact=COMPLETE；只有非工件证据=INCOMPLETE；无 SUPPORTS 入边=UNSUPPORTED；环用 visited 截断并标注 CYCLE_CUT",
+    "chain_complete_disclaimer": "CHAIN_COMPLETE 仅表示证据链结构完整（到达 EvidenceArtifact 且经 sha256 引用），不代表工件内容已获得独立核验"
   }
 }
 ```
@@ -750,6 +781,55 @@ def test_missing_file_reported(tmp_path):
     (d / "learning.jsonl").unlink()
     ldg = ledger.load_ledger(tmp_path)
     assert ldg.missing_files == ["learning"]
+
+
+def test_corrupt_marker_fails_closed(tmp_path):
+    d = scaffold(tmp_path)
+    bad = d / ".commit-tx-bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    try:
+        ledger.load_ledger(tmp_path)
+        assert False, "expected LedgerError"
+    except ledger.LedgerError as e:
+        assert "CORRUPT_MARKER" in str(e)
+    assert bad.exists()  # fail-closed: marker is kept, not deleted
+
+
+def test_unrecoverable_mixed_state_fails_closed(tmp_path):
+    import hashlib
+    d = scaffold(tmp_path)
+    (d / "knowledge.jsonl").write_text("tampered\n", encoding="utf-8")  # 既非旧也非新
+    files = []
+    for s in ledger.FILES:
+        content = b"" if s != "knowledge" else b'{"id":"CLM:a:new","type":"Claim"}\n'
+        files.append({"name": f"{s}.jsonl", "bytes": len(content),
+                      "sha256": hashlib.sha256(content).hexdigest()})
+    marker = {"transaction_id": "tx-mix", "plan_digest": "d", "previous_sha": "p", "new_sha": "n",
+              "staging": ".staging-tx-mix", "files": files}
+    (d / ".commit-tx-mix.json").write_text(ledger.dumps(marker), encoding="utf-8")
+    try:
+        ledger.load_ledger(tmp_path)
+        assert False, "expected LedgerError"
+    except ledger.LedgerError as e:
+        assert "UNRECOVERABLE_MIXED_STATE" in str(e)
+    assert (d / ".commit-tx-mix.json").exists()
+
+
+def test_stdlib_only_imports():
+    import ast
+    allowed = {"hashlib", "json", "shutil", "sys", "pathlib", "re", "os", "argparse", "time",
+               "collections", "path", "ledger", "kb_commit", "ontology", "validate", "query", "build"}
+    for py in sorted((ROOT / "scripts" / "kb").glob("*.py")):
+        tree = ast.parse(py.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [a.name.split(".")[0] for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module.split(".")[0]] if node.module else []
+            else:
+                continue
+            for n in names:
+                assert n in allowed, f"{py.name}: forbidden import {n}"
 ```
 
 - [ ] **Step 2: Run to verify failure** — FAIL（`ModuleNotFoundError: ledger`）
@@ -760,8 +840,10 @@ def test_missing_file_reported(tmp_path):
 """Ledger loading: fixed 7-file JSONL store. Strict parse + manifest identity."""
 import hashlib
 import json
+import os
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import path
@@ -772,6 +854,7 @@ _REL_KEYS = ("type", "from", "to")
 STAGING_PREFIX = ".staging-"
 MARKER_PREFIX = ".commit-"
 TX_LOG = ".transactions.jsonl"
+LOCK_NAME = ".lock"
 
 
 class LedgerError(Exception):
@@ -848,41 +931,144 @@ def _read_rows(f, strict=True):
     return rows
 
 
-def recover(kb_root=None):
-    """Transaction recovery: complete or discard interrupted commits. Idempotent."""
+class _Lock:
+    def __init__(self, lf):
+        self._lf = lf
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            self._lf.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def lock(kb_root=None):
+    """Exclusive ledger lock; fail-closed after 5s. Hold across recovery + read/write."""
+    d = _data(kb_root)
+    d.mkdir(parents=True, exist_ok=True)
+    lf = d / LOCK_NAME
+    deadline = time.time() + 5.0
+    while True:
+        try:
+            fd = os.open(str(lf), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode("ascii"))
+            os.close(fd)
+            return _Lock(lf)
+        except FileExistsError:
+            if time.time() > deadline:
+                raise LedgerError("LOCK_TIMEOUT")
+            time.sleep(0.05)
+
+
+def _sha256_file(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _parse_marker(mf):
+    try:
+        marker = json.loads(mf.read_text(encoding="utf-8"))
+    except ValueError:
+        raise LedgerError(f"CORRUPT_MARKER {mf.name}")
+    files = marker.get("files") if isinstance(marker, dict) else None
+    ok = (isinstance(marker, dict)
+          and isinstance(marker.get("transaction_id"), str) and bool(marker.get("transaction_id"))
+          and isinstance(marker.get("previous_sha"), str) and isinstance(marker.get("new_sha"), str)
+          and isinstance(marker.get("staging"), str) and bool(marker.get("staging"))
+          and isinstance(files, list) and len(files) == len(FILES)
+          and all(isinstance(e, dict) and isinstance(e.get("name"), str)
+                  and isinstance(e.get("sha256"), str) and len(e["sha256"]) == 64 for e in files)
+          and sorted(e["name"] for e in files) == sorted(f"{s}.jsonl" for s in FILES))
+    if not ok:
+        raise LedgerError(f"CORRUPT_MARKER {mf.name}")
+    return marker
+
+
+def _tx_entry(d, txid):
+    log = d / TX_LOG
+    if not log.exists():
+        return None
+    for line in log.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            raise LedgerError("CORRUPT_TX_LOG")
+        if entry.get("transaction_id") == txid and str(entry.get("status", "")).startswith("COMMITTED"):
+            return entry
+    return None
+
+
+def _recover_locked(kb_root=None):
+    """Recovery under lock. State is decided by content identity, never by mere
+    presence/absence of staging files. Corrupt marker or unrecoverable mixed
+    state -> fail-closed LedgerError (marker kept, no reads/writes allowed)."""
     d = _data(kb_root)
     actions = []
     if not d.exists():
         return actions
-    for marker_file in sorted(d.glob(MARKER_PREFIX + "*.json")):
-        try:
-            marker = json.loads(marker_file.read_text(encoding="utf-8"))
-        except ValueError:
-            marker_file.unlink()
-            actions.append("DISCARDED_CORRUPT_MARKER")
-            continue
+    for mf in sorted(d.glob(MARKER_PREFIX + "*.json")):
+        marker = _parse_marker(mf)  # raises CORRUPT_MARKER -> fail-closed
         staging = d / marker["staging"]
-        staged = [staging / f"{s}.jsonl" for s in FILES]
-        if all(p.exists() for p in staged):
-            for s in FILES:
-                os_replace(staging / f"{s}.jsonl", d / f"{s}.jsonl")
-            _log_tx(d, {"transaction_id": marker["transaction_id"], "previous_sha": marker["previous_sha"],
-                        "new_sha": marker["new_sha"], "status": "COMMITTED_RECOVERED"})
-            actions.append("COMPLETED_SWAP")
+        new_manifest = {e["name"]: e["sha256"] for e in marker["files"]}
+        todo, can_complete = [], True
+        for stem in FILES:
+            name = f"{stem}.jsonl"
+            target, staged = d / name, staging / name
+            if target.exists() and _sha256_file(target) == new_manifest[name]:
+                continue  # target already at new content
+            if staged.exists() and _sha256_file(staged) == new_manifest[name]:
+                todo.append((staged, target))  # verified per-file sha before replace
+            else:
+                can_complete = False
+        if can_complete:
+            for src, dst in todo:
+                os_replace(src, dst)
+            identity = marker["new_sha"]
+            for stem in FILES:  # post-replace: verify every target sha == new manifest
+                e = next(x for x in marker["files"] if x["name"] == f"{stem}.jsonl")
+                if _sha256_file(d / f"{stem}.jsonl") != e["sha256"]:
+                    raise LedgerError(f"UNRECOVERABLE_MIXED_STATE {marker['transaction_id']}")
         else:
-            _log_tx(d, {"transaction_id": marker["transaction_id"], "previous_sha": marker["previous_sha"],
-                        "new_sha": None, "status": "ROLLED_BACK_INCOMPLETE_STAGING"})
-            actions.append("ROLLED_BACK")
+            identity = ledger_identity_sha(kb_root)  # decide from actual content, no mutation
+        logged = _tx_entry(d, marker["transaction_id"])
+        if identity == marker["new_sha"]:
+            if logged is None:  # e.g. crash after full swap, before tx log append
+                _log_tx(d, {"transaction_id": marker["transaction_id"],
+                            "plan_digest": marker.get("plan_digest"),
+                            "previous_sha": marker["previous_sha"],
+                            "new_sha": marker["new_sha"],
+                            "status": "COMMITTED_RECOVERED"})
+                actions.append("COMMITTED_RECOVERED")
+            else:  # crash after log append, before marker unlink
+                actions.append("CLEANUP_AFTER_LOGGED_COMMIT")
+        elif identity == marker["previous_sha"]:
+            if logged is None:
+                _log_tx(d, {"transaction_id": marker["transaction_id"],
+                            "plan_digest": marker.get("plan_digest"),
+                            "previous_sha": marker["previous_sha"],
+                            "new_sha": None,
+                            "status": "ROLLED_BACK_INCOMPLETE_STAGING"})
+            actions.append("ROLLED_BACK_INCOMPLETE_STAGING")
+        else:
+            raise LedgerError(f"UNRECOVERABLE_MIXED_STATE {marker['transaction_id']}")
         shutil.rmtree(staging, ignore_errors=True)
-        marker_file.unlink()
+        mf.unlink()
     for s in sorted(d.glob(STAGING_PREFIX + "*")):
         shutil.rmtree(s, ignore_errors=True)
         actions.append("DISCARDED_ABANDONED_STAGING")
     return actions
 
 
+def recover(kb_root=None):
+    with lock(kb_root):
+        return _recover_locked(kb_root)
+
+
 def os_replace(src, dst):
-    import os
     os.replace(str(src), str(dst))
 
 
@@ -891,8 +1077,7 @@ def _log_tx(d, entry):
         fh.write(dumps(entry) + "\n")
 
 
-def load_ledger(kb_root=None):
-    recover(kb_root)
+def _load_unlocked(kb_root=None):
     ldg = Ledger()
     d = _data(kb_root)
     for stem in FILES:
@@ -908,6 +1093,12 @@ def load_ledger(kb_root=None):
             for ent in rows:
                 ldg.add_entity(ent, stem)
     return ldg
+
+
+def load_ledger(kb_root=None):
+    with lock(kb_root):
+        _recover_locked(kb_root)
+        return _load_unlocked(kb_root)
 
 
 def serialize(ldg):
@@ -948,7 +1139,7 @@ if __name__ == "__main__":
     sys.exit(0)
 ```
 
-- [ ] **Step 4: Run to green** — `python -m pytest tests/test_kb_ledger.py -v` → 6 passed
+- [ ] **Step 4: Run to green** — `python -m pytest tests/test_kb_ledger.py -v` → 9 passed
 - [ ] **Step 5: Commit** — `feat(kb): strict ledger loader + manifest identity + recovery hook`
 
 ---
@@ -1308,6 +1499,58 @@ def test_illegal_transition_refused(tmp_path):
         assert False
     except kb_commit.CommitRefused as e:
         assert e.reason == "ILLEGAL_TRANSITION"
+
+
+def test_entity_without_edge_cannot_be_created_supported(tmp_path):
+    ldg = V.seeded(tmp_path)
+    plan = {"add_entities": [dict(fx.claim_zero_fill(), id="CLM:t:direct",
+                                 lifecycle_status="ACTIVE", support_state="SUPPORTED")],
+            "add_relations": [], "support_updates": []}
+    try:
+        kb_commit._build_staged(ldg, plan, ONTO, VOCAB)
+        assert False
+    except kb_commit.CommitRefused as e:
+        assert e.reason == "ADMISSION_FAILED"
+
+
+def test_entity_created_refuted_needs_edge(tmp_path):
+    ldg = V.seeded(tmp_path)
+    plan = {"add_entities": [dict(fx.claim_zero_fill(), id="CLM:t:r",
+                                 lifecycle_status="ACTIVE", support_state="REFUTED")],
+            "add_relations": [], "support_updates": []}
+    try:
+        kb_commit._build_staged(ldg, plan, ONTO, VOCAB)
+        assert False
+    except kb_commit.CommitRefused as e:
+        assert e.reason == "ADMISSION_FAILED"
+
+
+def test_entity_created_verified_locked(tmp_path):
+    ldg = V.seeded(tmp_path)
+    plan = {"add_entities": [dict(fx.claim_zero_fill(), id="CLM:t:v",
+                                 lifecycle_status="ACTIVE", support_state="VERIFIED")],
+            "add_relations": [], "support_updates": []}
+    try:
+        kb_commit._build_staged(ldg, plan, ONTO, VOCAB)
+        assert False
+    except kb_commit.CommitRefused as e:
+        assert e.reason == "VERIFIED_LOCKED_P1"
+
+
+def test_non_qualifying_evidence_source_refused(tmp_path):
+    ldg = V.seeded(tmp_path)
+    weak = dict(fx.res(1.0, "weak"), id="RES:t:weak", evidence_state="UNKNOWN")
+    lone = dict(fx.claim_zero_fill(), id="CLM:t:lone2", lifecycle_status="ACTIVE",
+                support_state="UNSUPPORTED")
+    plan = {"add_entities": [weak, lone],
+            "add_relations": [{"from": "RES:t:weak", "to": "CLM:t:lone2", "type": "SUPPORTS"}],
+            "support_updates": [{"id": "CLM:t:lone2", "field": "support_state",
+                                 "from": "UNSUPPORTED", "to": "SUPPORTED"}]}
+    try:
+        kb_commit._build_staged(ldg, plan, ONTO, VOCAB)
+        assert False
+    except kb_commit.CommitRefused as e:
+        assert e.reason == "ADMISSION_FAILED"
 ```
 
 - [ ] **Step 2: Run to verify failure**
@@ -1316,6 +1559,7 @@ def test_illegal_transition_refused(tmp_path):
 
 ```python
 """Unified ledger write entry. Semantics (this module) + persistence (Task 7)."""
+import hashlib
 import json
 import sys
 
@@ -1324,12 +1568,50 @@ import ontology as onto_mod
 import validate as validate_mod
 
 EVIDENCE_REL = {"to_SUPPORTED": "SUPPORTS", "to_REFUTED": "REFUTES"}
+_HEX64 = "0123456789abcdef"
 
 
 class CommitRefused(Exception):
     def __init__(self, reason, findings=None):
         super().__init__(reason)
         self.reason, self.findings = reason, findings or []
+
+
+def _qualifies(src):
+    """qualifying_evidence predicate — frozen in kernel-contracts.transaction.admission."""
+    t = src.get("type")
+    if t == "MetricResult":
+        return src.get("evidence_state") == "AVAILABLE"
+    if t == "EvidenceArtifact":
+        s = src.get("sha256")
+        return isinstance(s, str) and len(s) == 64 and all(c in _HEX64 for c in s)
+    if t == "LiteratureSource":
+        return src.get("verify_state") == "VERIFIED"
+    if t == "LeaderboardSnapshot":
+        return bool(str(src.get("score", "")).strip())
+    if t == "Submission":
+        return bool(src.get("prediction_artifact_ref"))
+    return False  # ExperimentRun / LearningResource 等不是合格证据源
+
+
+def _qualifying_evidence_edges(staged, claim_id, rel_type):
+    out = []
+    for r in staged.relations:
+        if r["type"] == rel_type and r["to"] == claim_id:
+            src = staged.entities.get(r["from"])
+            if src is not None and _qualifies(src):
+                out.append(r)
+    return out
+
+
+def _check_admission(staged, claim_id, cur_state, frm_state=None, reinstate_basis=None):
+    if cur_state == "VERIFIED":
+        raise CommitRefused("VERIFIED_LOCKED_P1", [claim_id])
+    if frm_state == "REFUTED" and cur_state == "SUPPORTED" and not reinstate_basis:
+        raise CommitRefused("REINSTATE_BASIS_REQUIRED", [claim_id])
+    edge = EVIDENCE_REL.get("to_" + cur_state)
+    if edge is not None and not _qualifying_evidence_edges(staged, claim_id, edge):
+        raise CommitRefused("ADMISSION_FAILED", [f"{claim_id} needs qualifying {edge} edge"])
 
 
 def _build_staged(ldg, plan, onto, vocab):
@@ -1342,6 +1624,7 @@ def _build_staged(ldg, plan, onto, vocab):
     for rel in plan.get("add_relations", []):
         staged.add_relation(dict(rel))
 
+    created_claims = []
     for ent in plan.get("add_entities", []):
         stem = onto_mod.type_to_file(onto).get(ent.get("type"))
         if stem is None:
@@ -1351,6 +1634,8 @@ def _build_staged(ldg, plan, onto, vocab):
             if old.get("sha256") != ent.get("sha256") or old.get("path") != ent.get("path"):
                 raise CommitRefused("ART_IDENTITY_CONFLICT", [ent["id"]])
         staged.add_entity(dict(ent), stem)
+        if ent["type"] == "Claim":
+            created_claims.append(ent["id"])
 
     for upd in plan.get("lifecycle_updates", []) + plan.get("support_updates", []):
         ent = staged.entities.get(upd["id"])
@@ -1362,17 +1647,13 @@ def _build_staged(ldg, plan, onto, vocab):
         spec = vocab.get(field, {}).get("transitions", {})
         if to not in spec.get(frm, []):
             raise CommitRefused("ILLEGAL_TRANSITION", [f"{field}: {frm}->{to}"])
-        if field == "support_state":
-            if to == "VERIFIED":
-                raise CommitRefused("VERIFIED_LOCKED_P1", [upd["id"]])
-            edge = EVIDENCE_REL.get("to_" + to)
-            if edge is not None:
-                has = any(r["type"] == edge and r["to"] == upd["id"] for r in staged.relations)
-                if not has:
-                    raise CommitRefused("ADMISSION_FAILED", [f"{upd['id']} needs {edge} edge"])
-            if frm == "REFUTED" and to == "SUPPORTED" and not upd.get("reinstate_basis"):
-                raise CommitRefused("REINSTATE_BASIS_REQUIRED", [upd["id"]])
         ent[field] = to
+        if field == "support_state":
+            _check_admission(staged, upd["id"], to, frm_state=frm,
+                             reinstate_basis=upd.get("reinstate_basis"))
+
+    for cid in created_claims:  # 准入覆盖新建 Claim（PLAN-R2 B03-R2），在最终暂存全图上判定
+        _check_admission(staged, cid, staged.entities[cid].get("support_state"))
 
     findings = validate_mod.validate_ledger(staged, onto, vocab)
     hard = [validate_mod.fmt(f) for f in findings if f.severity == validate_mod.HARD]
@@ -1390,7 +1671,7 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-- [ ] **Step 4: Run to green** — 6 passed
+- [ ] **Step 4: Run to green** — 10 passed
 - [ ] **Step 5: Commit** — `feat(kb): commit semantics (transitions, evidence admission, ART immutability)`
 
 ---
@@ -1433,9 +1714,15 @@ def seeded_root(tmp_path):
     return tmp_path
 
 
+def bare_claim(cid="CLM:t:added"):
+    """中性新增主张：UNSUPPORTED 创建（命中准入前不触发证据要求）。"""
+    return dict(fx.claim_zero_fill(), id=cid, lifecycle_status="ACTIVE",
+                support_state="UNSUPPORTED", statement="测试用新增主张")
+
+
 def test_commit_and_idempotent_replay(tmp_path):
     root = seeded_root(tmp_path)
-    plan = {"transaction_id": "tx-1", "add_entities": [fx.claim_zero_fill()], "add_relations": [], "support_updates": []}
+    plan = {"transaction_id": "tx-1", "add_entities": [bare_claim()], "add_relations": [], "support_updates": []}
     plan["expected_base_sha"] = ledger.ledger_identity_sha(root)
     r1 = kb_commit.apply_plan(plan, root)
     assert r1["state"] == "COMMITTED" and r1["committed"] is True
@@ -1448,7 +1735,7 @@ def test_commit_and_idempotent_replay(tmp_path):
 def test_stale_base_sha_refuses_unchanged(tmp_path):
     root = seeded_root(tmp_path)
     before = ledger.ledger_identity_sha(root)
-    plan = {"transaction_id": "tx-2", "add_entities": [fx.claim_zero_fill()],
+    plan = {"transaction_id": "tx-2", "add_entities": [bare_claim()],
             "add_relations": [], "support_updates": [], "expected_base_sha": "0" * 64}
     r = kb_commit.apply_plan(plan, root)
     assert r["state"] == "REJECTED_PRE_COMMIT" and r["reason"] == "BASE_SHA_CONFLICT"
@@ -1458,7 +1745,8 @@ def test_stale_base_sha_refuses_unchanged(tmp_path):
 def test_validation_failure_refuses(tmp_path):
     root = seeded_root(tmp_path)
     before = ledger.ledger_identity_sha(root)
-    bad = dict(fx.claim_zero_fill(), claim_type="GUESS_CLAIM")
+    bad = dict(fx.claim_zero_fill(), id="CLM:t:bad", claim_type="GUESS_CLAIM",
+               lifecycle_status="ACTIVE", support_state="UNSUPPORTED")
     plan = {"transaction_id": "tx-3", "add_entities": [bad], "add_relations": [],
             "support_updates": [], "expected_base_sha": ledger.ledger_identity_sha(root)}
     r = kb_commit.apply_plan(plan, root)
@@ -1468,9 +1756,9 @@ def test_validation_failure_refuses(tmp_path):
 
 def test_interrupt_mid_swap_recovers_to_new_state(tmp_path, monkeypatch):
     root = seeded_root(tmp_path)
-    plan = {"transaction_id": "tx-4", "add_entities": [fx.claim_zero_fill()], "add_relations": [],
+    plan = {"transaction_id": "tx-4", "add_entities": [bare_claim()], "add_relations": [],
             "support_updates": [], "expected_base_sha": ledger.ledger_identity_sha(root)}
-    real_replace = kb_commit.os_replace
+    real_replace = kb_commit.ledger_mod.os_replace
     calls = {"n": 0}
 
     def flaky(src, dst):
@@ -1479,14 +1767,62 @@ def test_interrupt_mid_swap_recovers_to_new_state(tmp_path, monkeypatch):
             raise OSError("simulated crash")
         return real_replace(src, dst)
 
-    monkeypatch.setattr(kb_commit, "os_replace", flaky)
+    monkeypatch.setattr(kb_commit.ledger_mod, "os_replace", flaky)
     r = kb_commit.apply_plan(plan, root)
     assert r["state"] == "INTERRUPTED_PENDING_RECOVERY"
     monkeypatch.undo()
-    ldg = ledger.load_ledger(root)  # load 触发 recover → 补完替换
-    assert "CLM:store-sales:zero-fill" in ldg.entities
+    ldg = ledger.load_ledger(root)  # load 触发 recover → 按逐文件 sha 补完替换
+    assert "CLM:t:added" in ldg.entities
     log = (root / "kb" / "data" / ".transactions.jsonl").read_text(encoding="utf-8")
     assert "COMMITTED_RECOVERED" in log
+
+
+def test_crash_after_full_swap_before_log_recovers_committed(tmp_path, monkeypatch):
+    """advisor 回执窗口：7 次替换全完成、日志追加前崩溃 → 不得记成 ROLLED_BACK。"""
+    root = seeded_root(tmp_path)
+    plan = {"transaction_id": "tx-crash-log", "add_entities": [bare_claim()],
+            "add_relations": [], "support_updates": [],
+            "expected_base_sha": ledger.ledger_identity_sha(root)}
+
+    def boom(d, entry):
+        raise OSError("simulated crash before tx log append")
+
+    monkeypatch.setattr(kb_commit.ledger_mod, "_log_tx", boom)
+    try:
+        kb_commit.apply_plan(plan, root)
+        assert False, "expected OSError"
+    except OSError:
+        pass
+    monkeypatch.undo()
+    ldg = ledger.load_ledger(root)  # 按内容 identity 判定 → COMMITTED_RECOVERED（补回执）
+    assert "CLM:t:added" in ldg.entities
+    log = (root / "kb" / "data" / ".transactions.jsonl").read_text(encoding="utf-8")
+    assert "COMMITTED_RECOVERED" in log and "ROLLED_BACK" not in log
+    r = kb_commit.apply_plan(plan, root)  # 同 txid 同内容重放幂等
+    assert r["state"] == "COMMITTED_IDEMPOTENT"
+
+
+def test_txid_reuse_with_different_content_refused(tmp_path):
+    root = seeded_root(tmp_path)
+    plan = {"transaction_id": "tx-5", "add_entities": [bare_claim()],
+            "add_relations": [], "support_updates": [],
+            "expected_base_sha": ledger.ledger_identity_sha(root)}
+    assert kb_commit.apply_plan(plan, root)["state"] == "COMMITTED"
+    other = dict(fx.claim_ffill(), id="CLM:t:other", statement="different content",
+                 support_state="UNSUPPORTED")
+    plan2 = dict(plan, add_entities=[bare_claim(), other])
+    r2 = kb_commit.apply_plan(plan2, root)
+    assert r2["state"] == "REJECTED_PRE_COMMIT" and r2["reason"] == "TXID_REUSE_CONFLICT"
+
+
+def test_corrupt_marker_fails_closed(tmp_path):
+    root = seeded_root(tmp_path)
+    (root / "kb" / "data" / ".commit-tx-bad.json").write_text("{not json", encoding="utf-8")
+    try:
+        ledger.load_ledger(root)
+        assert False, "expected LedgerError"
+    except ledger.LedgerError as e:
+        assert "CORRUPT_MARKER" in str(e)
 
 
 def test_abandoned_staging_discarded_on_load(tmp_path):
@@ -1496,7 +1832,7 @@ def test_abandoned_staging_discarded_on_load(tmp_path):
     staging.mkdir()
     (staging / "knowledge.jsonl").write_text("garbage\n", encoding="utf-8")
     ldg = ledger.load_ledger(root)  # recover 丢弃
-    assert "CLM:store-sales:zero-fill" not in ldg.entities
+    assert "CLM:t:added" not in ldg.entities
     assert ledger.ledger_identity_sha(root) == before
     assert not staging.exists()
 ```
@@ -1507,20 +1843,35 @@ def test_abandoned_staging_discarded_on_load(tmp_path):
 
 ```python
 # —— 追加到 kb_commit.py（Task 6 代码之后）——
+def plan_digest(plan):
+    """同 transaction_id 必须绑定相同事务内容摘要（plan 去 expected_base_sha）。"""
+    body = {k: v for k, v in plan.items() if k != "expected_base_sha"}
+    return hashlib.sha256(ledger_mod.dumps(body).encode("utf-8")).hexdigest()
+
+
 def apply_plan(plan, kb_root=None):
     txid = plan.get("transaction_id")
     if not txid:
         return _result(None, None, "REJECTED_PRE_COMMIT", "TXID_REQUIRED")
     d = ledger_mod._data(kb_root)
-    logged = _find_tx(d, txid)
+    with ledger_mod.lock(kb_root):
+        return _apply_locked(plan, kb_root, txid, d)
+
+
+def _apply_locked(plan, kb_root, txid, d):
+    digest = plan_digest(plan)
+    logged = ledger_mod._tx_entry(d, txid)
     if logged:
+        if logged.get("plan_digest") != digest:
+            return _result(logged.get("previous_sha"), None, "REJECTED_PRE_COMMIT", "TXID_REUSE_CONFLICT")
         return {"committed": True, "state": "COMMITTED_IDEMPOTENT", "reason": None,
                 "previous_sha": logged["previous_sha"], "new_sha": logged["new_sha"], "findings": []}
+    ledger_mod._recover_locked(kb_root)
     previous = ledger_mod.ledger_identity_sha(kb_root)
     if plan.get("expected_base_sha") != previous:
         return _result(previous, None, "REJECTED_PRE_COMMIT", "BASE_SHA_CONFLICT")
 
-    ldg = ledger_mod.load_ledger(kb_root)  # 含 recover
+    ldg = ledger_mod._load_unlocked(kb_root)  # 已持锁 + 已恢复
     onto = onto_mod.load_ontology(kb_root)
     vocab = onto_mod.load_state_vocab(kb_root)
     try:
@@ -1535,18 +1886,24 @@ def apply_plan(plan, kb_root=None):
 
     staging = d / (".staging-" + txid)
     staging.mkdir(parents=True, exist_ok=True)
-    for stem, content in payloads.items():
-        with (staging / f"{stem}.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
-            fh.write(content)
-    marker = {"transaction_id": txid, "previous_sha": previous, "new_sha": new_sha, "staging": staging.name}
-    (d / (".commit-" + txid + ".json")).write_text(ledger_mod.dumps(marker), encoding="utf-8", newline="\n")
+    files = []
+    for stem in ledger_mod.FILES:
+        raw = payloads[stem].encode("utf-8")
+        with (staging / f"{stem}.jsonl").open("wb") as fh:
+            fh.write(raw)
+        files.append({"name": f"{stem}.jsonl", "bytes": len(raw),
+                      "sha256": hashlib.sha256(raw).hexdigest()})
+    marker = {"transaction_id": txid, "plan_digest": digest, "previous_sha": previous,
+              "new_sha": new_sha, "staging": staging.name, "files": files}
+    with (d / (".commit-" + txid + ".json")).open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(ledger_mod.dumps(marker))
 
     try:
         for stem in ledger_mod.FILES:
             ledger_mod.os_replace(staging / f"{stem}.jsonl", d / f"{stem}.jsonl")
     except OSError:
         return _result(previous, None, "INTERRUPTED_PENDING_RECOVERY", "SWAP_INTERRUPTED")
-    ledger_mod._log_tx(d, {"transaction_id": txid, "previous_sha": previous,
+    ledger_mod._log_tx(d, {"transaction_id": txid, "plan_digest": digest, "previous_sha": previous,
                            "new_sha": new_sha, "status": "COMMITTED"})
     (d / (".commit-" + txid + ".json")).unlink()
     import shutil as _sh
@@ -1558,19 +1915,6 @@ def apply_plan(plan, kb_root=None):
 def _result(previous, new, state, reason=None, findings=None):
     return {"committed": state in ("COMMITTED", "COMMITTED_IDEMPOTENT"), "state": state,
             "reason": reason, "previous_sha": previous, "new_sha": new, "findings": findings or []}
-
-
-def _find_tx(d, txid):
-    log = d / ledger_mod.TX_LOG
-    if not log.exists():
-        return None
-    for line in log.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        entry = json.loads(line)
-        if entry.get("transaction_id") == txid and str(entry.get("status", "")).startswith("COMMITTED"):
-            return entry
-    return None
 
 
 def main(argv=None):
@@ -1590,9 +1934,9 @@ def main(argv=None):
     return 0 if result["committed"] else 1
 ```
 
-同时在 `ledger.py` 顶部把 `import os` 提升为模块级（`os_replace` 用它），保持 stdlib-only。
+（`lock` / `_recover_locked` / `_load_unlocked` / `_tx_entry` / `os_replace` / `_log_tx` 均来自 T4a 的 ledger.py；apply_plan 在持锁内完成恢复→读取→校验→写入，期间无中间态可被其他读者观察。）
 
-- [ ] **Step 4: Run to green** — 5 passed；再跑全部 kb 测试
+- [ ] **Step 4: Run to green** — 8 passed；再跑全部 kb 测试
 - [ ] **Step 5: Commit** — `feat(kb): transactional commit with staging marker recovery + idempotent replay`
 
 ---
@@ -1604,7 +1948,7 @@ def main(argv=None):
 - Test: `tests/test_kb_query.py`
 
 **Interfaces:**
-- Produces: `query.active_claim_ids(ldg)`（lifecycle==ACTIVE）、`query.default_visible_claim_ids(ldg)`（ACTIVE 且 support_state≠REFUTED）、`query.support_chain(ldg, claim_id) -> list[str]`（首行 `CHAIN_STATUS: CHAIN_COMPLETE|CHAIN_INCOMPLETE|UNSUPPORTED`；受控遍历；环标注 CYCLE_CUT）、`query.claim_block(ldg, id, history=False)`、`query.main(argv)`（`support <id>` / `claim <id> [--history]` / `claims [--all|--unsupported]`；`--unsupported` = support_state==UNSUPPORTED 或链状态非 COMPLETE 的 visible claims）。
+- Produces: `query.active_claim_ids(ldg)`（lifecycle==ACTIVE）、`query.default_visible_claim_ids(ldg)`（ACTIVE 且 support_state≠REFUTED）、`query.support_chain(ldg, claim_id) -> list[str]`（首行 `CHAIN_STATUS: CHAIN_COMPLETE|CHAIN_INCOMPLETE|UNSUPPORTED`；CHAIN_COMPLETE 时末尾附 `CHAIN_NOTE:` 声明"结构完整≠内容已核验"；受控遍历；环标注 CYCLE_CUT）、`query.claim_block(ldg, id, history=False)`、`query.main(argv)`（`support <id>` / `claim <id> [--history]` / `claims [--all|--unsupported]`；`--unsupported` = support_state==UNSUPPORTED 或链状态非 COMPLETE 的 visible claims）。
 - 遍历规则表 `REV_FOLLOW`（受控、只走端点矩阵里存在的边，测试钉死）：Claim←SUPPORTS/REFUTES；MetricResult←PRODUCES；ExperimentRun←PRODUCES、→DEPENDS_ON；LeaderboardSnapshot←PRODUCES；Submission→（叶子）；EvidenceArtifact/LiteratureSource/LearningResource=叶子。
 
 - [ ] **Step 1: Write failing tests**
@@ -1664,6 +2008,18 @@ def test_chain_complete_with_artifact(tmp_path):
     lines = query.support_chain(ldg, "CLM:store-sales:ffill-fix")
     assert lines[0] == "CHAIN_STATUS: CHAIN_COMPLETE"
     assert any("sha256=" + "f" * 64 in l for l in lines)
+
+
+def test_chain_complete_carries_disclaimer(tmp_path):
+    ldg = seeded(tmp_path)
+    art = {"id": "ART:store-sales:lesson", "type": "EvidenceArtifact",
+           "path": "docs/ml-agent-memory/lessons/store-sales-ffill-fix.md",
+           "sha256": "f" * 64, "role": "LESSON_DOC"}
+    ldg.add_entity(art, "assets")
+    ldg.add_relation({"from": "ART:store-sales:lesson", "to": "CLM:store-sales:ffill-fix", "type": "SUPPORTS"})
+    lines = query.support_chain(ldg, "CLM:store-sales:ffill-fix")
+    assert lines[0] == "CHAIN_STATUS: CHAIN_COMPLETE"
+    assert any(l.startswith("CHAIN_NOTE:") and "不代表" in l for l in lines)
 
 
 def test_unsupported_claim_status(tmp_path):
@@ -1787,7 +2143,10 @@ def support_chain(ldg, claim_id):
     # SUPPORTS 入边存在但从未到工件 → INCOMPLETE；完全没有 → UNSUPPORTED
     if not any(l.startswith("  <-SUPPORTS--") for l in lines):
         status = "UNSUPPORTED"
-    return [f"CHAIN_STATUS: {status}"] + lines
+    out = [f"CHAIN_STATUS: {status}"] + lines
+    if status == "CHAIN_COMPLETE":  # PLAN-R2 B03-R2：结构完整≠内容已核验
+        out.append("CHAIN_NOTE: 结构完整到达证据工件（sha256 引用）；不代表工件内容已独立核验")
+    return out
 
 
 def claim_block(ldg, claim_id, history=False):
@@ -2018,6 +2377,9 @@ if __name__ == "__main__":
 
 证据身份：ART 的 sha256 在生成时对 lesson 文档实算；claim 的 SUPPORTED 由
 ART→CLM 的 SUPPORTS 边满足准入（kernel-contracts.transaction.admission）。
+主张边界（PLAN-R2 B03-R2）：ART 的 authority_scope 显式声明该文档只能支撑
+"lesson 记录的 LB 回执数字"，不支撑机制因果或未来任务适用性；recoverable_from=git
+表示历史版本可经 git 恢复（文档在版本控制中）。
 """
 import hashlib
 import json
@@ -2046,7 +2408,9 @@ def build_plan():
          "leakage_guard": "Kaggle LB 为唯一真值来源"},
         {"id": "ART:store-sales:lesson-doc", "type": "EvidenceArtifact",
          "path": "docs/ml-agent-memory/lessons/store-sales-ffill-fix.md",
-         "sha256": lesson_sha, "role": "LESSON_DOC"},
+         "sha256": lesson_sha, "role": "LESSON_DOC",
+         "recoverable_from": "git",
+         "authority_scope": "记录 2024-08-15 当天 LB 提交回执数字（v1 2.67192 / v2 2.83107 / v3 1.90248）；不支撑机制因果或未来任务适用性"},
         {"id": "PLAN:store-sales:v3", "type": "ExperimentPlan",
          "ir_ref": "unrecorded-pre-v0.11", "content_hash": "unrecorded"},
         {"id": "RUN:store-sales:v3", "type": "ExperimentRun",
@@ -2082,10 +2446,13 @@ def build_plan():
     ]
     plan = {"transaction_id": "tx-seed-2026-12-26",
             "add_entities": entities, "add_relations": relations,
-            # 真实链有 3 条 SUPPORTS 边 → UNSUPPORTED→SUPPORTED 准入通过
+            # 真实链有 3 条 SUPPORTS 边 → UNSUPPORTED→SUPPORTED 准入通过；
+            # zero-fill 有 RES:v2 的合格 REFUTES 边 → UNSUPPORTED→REFUTED 准入通过
             "support_updates": [
                 {"id": "CLM:store-sales:ffill-fix", "field": "support_state",
-                 "from": "UNSUPPORTED", "to": "SUPPORTED"}]}
+                 "from": "UNSUPPORTED", "to": "SUPPORTED"},
+                {"id": "CLM:store-sales:zero-fill", "field": "support_state",
+                 "from": "UNSUPPORTED", "to": "REFUTED"}]}
     return plan
 
 
@@ -2094,10 +2461,10 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     plan = build_plan()
     plan["expected_base_sha"] = ledger.ledger_identity_sha()
-    out.write_text(json.dumps(plan, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
-                   encoding="utf-8", newline="\n")
+    with out.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(plan, sort_keys=True, ensure_ascii=False, indent=2) + "\n")
     result = kb_commit.apply_plan(plan)
-    print(ledger_mod.dumps(result))
+    print(ledger.dumps(result))
     return 0 if result["committed"] else 1
 
 
@@ -2133,6 +2500,8 @@ def test_real_seed_chain_complete_and_clean():
     plan = json.loads((ROOT / "kb" / "seed" / "seed-plan.json").read_text(encoding="utf-8"))
     art = next(e for e in plan["add_entities"] if e["id"] == "ART:store-sales:lesson-doc")
     assert ldg.entities["ART:store-sales:lesson-doc"]["sha256"] == art["sha256"]
+    assert ldg.entities["ART:store-sales:lesson-doc"]["recoverable_from"] == "git"
+    assert "不支撑" in ldg.entities["ART:store-sales:lesson-doc"]["authority_scope"]
     chain = query.support_chain(ldg, "CLM:store-sales:ffill-fix")
     assert chain[0] == "CHAIN_STATUS: CHAIN_COMPLETE"
     assert query.default_visible_claim_ids(ldg) == ["CLM:store-sales:ffill-fix"]
@@ -2178,4 +2547,5 @@ Plan 2（P2 治理：13 规则映射+变异体+引文闸含 refresh_refs --check
 1. **Spec 覆盖**：P−1 五合同→T1/T2/T3；P0（校验器先行、kb_commit 事务+恢复+引用完整性+准入+ART 不可变）→T4a/T4b/T5a/T5b；P1（query/build 确定性+截断披露+contract bundle）→T8/T9；真实种子→T10。GPT PLAN-R1 B01→T7（staging/marker/recovery/idempotency/中断测试）；B02→ontology.ref_fields+T5b REF_* 检查；B03→kernel-contracts.admission+T6 测试；B04→T10 独立脚本+ART 实哈希+SUPPORTED 准入路径。I01 拆检查点→任务重排为 10 个；I02→kernel-contracts.json+manifest-v1+contract_bundle；I03 负例电池→分散进 T4a/T4b/T6/T7/T8 测试（严格解析/重复键/NaN/前缀/环/顺序无关/ART 冲突/准入/中断/重放/环截断/空账本/截断披露）；I04→三视图+CHAIN_STATUS；I05→字段引用提前到 P0，known_unknowns→P4（claims --unsupported 作为 P1 替代已含）；I06→三类输入；I07→Release Gate。
 2. **占位符**：无 TBD；所有代码步全文给出。
 3. **一致性**：`ledger_identity_sha`/`identity_from_bytes`/`serialize`/`recover`/`os_replace`/`_log_tx` 命名在 T4a/T5a/T5b/T7/T9 一致；`CommitRefused.reason` 词汇与 kernel-contracts.transaction 一致；`apply_plan` 返回 `state` 词表 = 契约 states。
-4. **Review Focus**：五项全部落测（T7 中断两测、T7 幂等、T6 准入三测、T8 三态+环、T4 严格解析三测）。
+4. **Review Focus**：各项落测（T4 严格解析三测+损坏标记 fail-closed+不可恢复混合态 fail-closed+stdlib 守护；T6 准入 7 测含新建实体与不合格证据源；T7 中断恢复/满替换后日志前崩溃补记/同 txid 不同内容拒绝/幂等重放/损坏标记；T8 三态+CHAIN_NOTE 声明+环截断）。
+5. **v3 关闭（GPT PLAN-R2 + advisor）**：B01-R2→`_recover_locked` 内容 identity 判定+双 manifest（previous_sha/new manifest）逐文件 sha 校验+fail-closed+LOCK 串行化+同 txid plan_digest 绑定+持久化顺序；B03-R2→`_check_admission` 覆盖 add_entities 新建 Claim+`_qualifies` 谓词+CHAIN_NOTE+ART authority_scope/recoverable_from；advisor 回执窗口→`test_crash_after_full_swap_before_log_recovers_committed`；tx-log 状态词表、marker 字段、恢复规则全部冻进 kernel-contracts.transaction。
