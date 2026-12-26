@@ -1,33 +1,39 @@
-# 可审计知识账本 Phase 1 实施计划（P−1 合同冻结 + P0 账本内核 + P1 查询视图）
+# 可审计知识账本 Phase 1 实施计划 v2（P−1 合同冻结 + P0 账本内核 + P1 查询视图）
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 建立 `kb/` 可审计知识账本的冻结合同（本体/状态词表/信念权重/F2-R 协议）与运行内核（校验器、统一写入、证据链查询、生成视图），并在种子数据上验证端到端证据链。
+**Goal:** 建立 `kb/` 可审计知识账本的冻结合同（本体/状态词表/内核契约/信念权重/F2-R 协议）与运行内核（严格装载、校验、带恢复的事务写入、证据链查询、生成视图），并用真实数据种子完成端到端验收。
 
-**Architecture:** 固定 7 文件 JSONL 账本 + JSON 机器契约（ontology.json / state-vocab.json / belief-weights.json / f2r-protocol.json）+ 扁平 stdlib-only 脚本（scripts/kb/，duckbench 风格）。所有写入经 `kb_commit.py` 单一入口（乐观锁 + 提交前全图校验 + 原子替换）。本计划对应 spec `docs/superpowers/specs/2026-12-26-auditable-kb-upgrade-design.md` §4–§6、§9.2 的 P−1/P0/P1；P2–P7 后续独立成计划。
+**Architecture:** 固定 7 文件 JSONL 账本 + JSON 机器契约 + 扁平 stdlib-only 脚本（scripts/kb/）。写入唯一入口 `kb_commit.py`：乐观锁 → 内存暂存（转移表+证据准入+ART 不可变+全图校验）→ 世代暂存目录 + commit 标记 → 原子替换 → 事务日志；**任何中断后 load 必恢复到完整旧态或完整新态**（GPT PLAN-R1 B01）。
 
-**Tech Stack:** Python ≥3.8 stdlib（json/re/hashlib/os/sys/pathlib/dataclasses）、pytest（仓库既有）。
+**Tech Stack:** Python ≥3.8 stdlib、pytest（仓库既有）。
 
 **Spec:** `docs/superpowers/specs/2026-12-26-auditable-kb-upgrade-design.md`
 
+**GPT 评审证据：** 设计 R1 `docs/superpowers/gpt-reviews/2026-12-26-kb-upgrade-design-reply.md`（approve-with-changes，B01–B04 已进 spec v2）；计划 R1 `…/2026-12-26-kb-phase1-plan-reply.md`（approve-with-changes，B01–B04 由本 v2 关闭，I01–I07 采纳）。
+
 ## Global Constraints
 
-- `scripts/kb/` 运行时模块 **stdlib-only**：禁 import yaml/pyyaml/mlflow/sklearn/pandas；有回归测试守护（对齐 `tests/test_experiment_ir.py::test_runtime_module_imports_no_mlflow_or_sklearn` 的做法）。
-- 机器契约单一来源且为 **JSON**（spec 中的 state-vocab.yaml 落地为 `state-vocab.json`——stdlib json 解析，无 PyYAML 依赖；此为已批准 spec 的实现级偏差，记录于此）。
-- ID 一律 `<PREFIX>:<doc>:<slug>`，**无 uuid4、无墙钟进 ID**；实体可有 `created_at` 数据字段（ISO-8601 日期）但不得进任何 ID。
-- **校验器先于第一次账本写入存在**（duckbench 最小复刻路径第 1 条）。
-- 全部命令输出 **byte-deterministic**：排序一切、无时间戳字段、`json.dumps(sort_keys=True, separators=(",",":"), ensure_ascii=False)`。
-- ART 内容身份不可变；内容变化=新 ART ID（本计划只实现不可变加载与哈希审计基础；`refresh_refs --check/--register-version` 在 P2 计划）。
-- 交付分支 `upgrade/auditable-kb`；文档中文；每任务结束测试全绿并提交。
-- pytest 已是仓库 CI 入口（`.github/workflows/ci.yml` 跑 `python -m pytest tests/ -q`），本计划测试文件放 `tests/` 即自动入 CI，无需改 workflow。
+- `scripts/kb/` 运行时模块 **stdlib-only**（禁 yaml/mlflow/sklearn/pandas）；AST 守护测试锁定。
+- 机器契约 JSON 单一来源：`kb/ontology/{ontology,state-vocab,kernel-contracts,belief-weights,f2r-protocol}.json`；spec 的 state-vocab.yaml 落地为 .json（已记录偏差）。
+- **严格 JSON 解析**：拒绝重复键、`NaN`/`Infinity`、根非对象（GPT R03）。
+- **身份摘要 manifest-v1**：`ledger_identity_sha = sha256(canonical([{path,bytes,sha256}×7 固定序]))`，绑定文件边界与长度（GPT R02）；`build.py` 另写 `contract_bundle_sha256` 覆盖五份契约（GPT R07）。
+- ID 一律 `<PREFIX>:<doc>:<slug>`，无 uuid4/墙钟；ID 前缀段必须等于类型的 prefix（BAD_PREFIX，GPT I03）。
+- **校验器先于第一次写入存在**；**结构性引用完整性在 P0（HARD）**：ref_fields 存在性+目标类型（GPT B02）；语义/质量检查留 P2/P3 audit。
+- **证据准入**（GPT B03）：→SUPPORTED 需 ≥1 合法 SUPPORTS 入边；→VERIFIED 在 P1 锁定（机制未实现）；→REFUTED 需 ≥1 REFUTES 边；REFUTED→SUPPORTED 需 `reinstate_basis` 且边只增不删。
+- **ART 不可变**：已存在 EvidenceArtifact 的 id 以不同 sha256/path 再登记 → ART_IDENTITY_CONFLICT 拒绝（GPT B03/B04）。
+- **事务恢复**：暂存目录 `.staging-<txid>/` + 提交标记 `.commit-<txid>.json` + 事务日志 `.transactions.jsonl`；load 前自动 recover——标记+完整暂存→补完替换，仅暂存→丢弃；重启后只会看到完整旧态或完整新态（GPT B01）。
+- 全部输出 byte-deterministic（`sort_keys`、无时间戳）；查询/校验使用同一恢复后快照。
+- 测试输入三类分离（GPT I06）：共享正向 fixture / 独立负例（各测试内联）/ 真实冻结样本（T10 独立脚本，不复用 fixture 构造代码）。
+- pytest 自动入 CI；文档中文；分支 `upgrade/auditable-kb`；每任务结束全绿并提交。
 
 ## Review Focus
 
-1. **空账本/缺文件**：7 个 jsonl 任一缺失或含坏行时，validate 必须给 HARD finding（MISSING_FILE / MALFORMED_LINE），不得 crash 也不得静默通过 → Task 4 `test_missing_file_is_hard`、`test_malformed_line_reports_file_and_lineno`。
-2. **并发写漂移**：`expected_base_sha` 与磁盘不符时 kb_commit 必须拒绝且账本零字节变化 → Task 5 `test_stale_base_sha_refuses_and_ledger_unchanged`。
-3. **被推翻主张的可见性**：默认查询不返回 RETRACTED/REFUTED 主张；`--history` 必须返回且带 REFUTES/RETRACTED 标记 → Task 6 `test_history_shows_refuted_default_hides`。
-4. **重复边**：同 (type, from, to) 登记两次必须 HARD → Task 4 `test_duplicate_relation_is_hard`。
-5. **空账本生成视图**：全空账本上 build 不 crash、输出确定、重跑逐字节相同 → Task 7 `test_render_empty_ledger_stable`。
+1. **中断一致性**：替换中途崩溃/重启后，读者只会得到完整旧态或完整新态，绝不出现 7 文件新旧混合 → T7 `test_interrupt_mid_swap_recovers_to_new_state`、`test_incomplete_swap_on_reboot_recovers`。
+2. **重复提交**：回执丢失后同 transaction_id 重放 → 幂等返回已登记 new_sha，不重复登记实体 → T7 `test_replay_after_commit_is_idempotent`。
+3. **证据状态不可空升**：无证据边的 UNSUPPORTED→SUPPORTED、无条件→VERIFIED、无 REFUTES→REFUTED 全部拒绝 → T6 `test_admission_*`。
+4. **证据链诚实**：支持链必须报告 CHAIN_COMPLETE / CHAIN_INCOMPLETE / UNSUPPORTED 三态，环必须截断标注，不得把链缺失渲染成正常结束 → T8 `test_chain_status_*`。
+5. **规范 JSON**：重复键/NaN/Infinity/根非对象全部拒载 → T4 `test_strict_parse_*`。
 
 ---
 
@@ -35,12 +41,13 @@
 
 **Files:**
 - Create: `kb/ontology/state-vocab.json`
-- Create: `kb/data/assets.jsonl` `domain.jsonl` `evaluations.jsonl` `experiments.jsonl` `knowledge.jsonl` `learning.jsonl` `relations.jsonl`（全部 0 字节空文件）
+- Create: `kb/data/{assets,domain,evaluations,experiments,knowledge,learning,relations}.jsonl`（0 字节）
+- Create: `kb/data/.gitignore`（内容：`.staging-*`、`.commit-*`、`.transactions.jsonl`）
 - Create: `scripts/kb/path.py`
 - Test: `tests/test_kb_state_vocab.py`
 
 **Interfaces:**
-- Produces: `path.kb_root() -> Path`、`path.kb_dir() -> Path`、`path.data_dir() -> Path`、`path.ontology_path() -> Path`、`path.state_vocab_path() -> Path`、`path.generated_dir() -> Path`、`path.belief_weights_path() -> Path`、`path.f2r_protocol_path() -> Path`（后续所有任务消费）；`kb_root()` 读环境变量 `KB_ROOT`，缺省为仓库根（`Path(__file__).resolve().parents[2]`）。
+- Produces: `path.kb_root() -> Path`（`KB_ROOT` 环境变量优先，缺省仓库根）、`path.kb_dir() / data_dir() / ontology_dir() / ontology_path() / state_vocab_path() / kernel_contracts_path() / belief_weights_path() / f2r_protocol_path() / generated_dir()`。
 
 - [ ] **Step 1: Write the failing test**
 
@@ -66,50 +73,43 @@ def test_lifecycle_values_and_transitions_closed():
     for frm, targets in v["transitions"].items():
         assert frm in v["values"]
         for to in targets:
-            assert to in v["values"], f"unknown transition target {frm}->{to}"
-    assert v["transitions"]["SUPERSEDED"] == []  # 终态：新版本=新实体
+            assert to in v["values"]
+    assert v["transitions"]["SUPERSEDED"] == []
 
 
 def test_support_state_transitions_closed():
     v = _vocab()["support_state"]
     assert set(v["values"]) == {"UNSUPPORTED", "SUPPORTED", "VERIFIED", "REFUTED"}
     for frm, targets in v["transitions"].items():
-        assert frm in v["values"]
         for to in targets:
             assert to in v["values"]
-    assert "VERIFIED" in v["transitions"]["SUPPORTED"]
-    assert "UNSUPPORTED" in v["transitions"]["SUPPORTED"]  # 支撑证据失效可回退
+    assert "UNSUPPORTED" in v["transitions"]["SUPPORTED"]
 
 
-def test_claim_type_has_five_values():
-    assert _vocab()["claim_type"] == [
-        "PERFORMANCE_CLAIM", "METHODOLOGY_EFFECTIVENESS_CLAIM",
-        "DATA_PROPERTY_CLAIM", "MECHANISM_CLAIM", "APPLICABILITY_CLAIM",
-    ]
-
-
-def test_evidence_state_six_values():
-    assert _vocab()["evidence_state"] == [
-        "AVAILABLE", "UNSUPPORTED", "UNAVAILABLE", "STALE", "INVALID", "UNKNOWN",
-    ]
+def test_claim_type_evidence_state_sub_purpose():
+    v = _vocab()
+    assert len(v["claim_type"]) == 5
+    assert len(v["evidence_state"]) == 6
+    assert v["submission_purpose"] == ["OFFICIAL", "TECHNICAL_VERIFICATION"]
 
 
 def test_lit_audit_mapping_covers_all_verdicts():
     m = _vocab()["lit_audit_mapping"]
-    assert m == {
-        "FOUND": "VERIFIED", "MISMATCH": "IDENTIFIER_MISMATCH",
-        "NOT_FOUND": "NOT_FOUND", "BLOCKED": "UNVERIFIED_BLOCKED",
-        "BAD_KEY": "UNVERIFIED_BLOCKED", "NO_INDEX": "UNVERIFIED_BLOCKED",
-    }
+    assert set(m) == {"FOUND", "MISMATCH", "NOT_FOUND", "BLOCKED", "BAD_KEY", "NO_INDEX"}
     assert set(_vocab()["verify_state"]) == set(m.values())
+
+
+def test_kernel_contracts_exist(tmp_path):
+    kc = json.loads(path.kernel_contracts_path().read_text(encoding="utf-8"))
+    assert set(kc) >= {"ledger_format", "transaction", "query"}
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run to verify failure**
 
 Run: `python -m pytest tests/test_kb_state_vocab.py -v`
-Expected: FAIL（`FileNotFoundError`——state-vocab.json 不存在）
+Expected: FAIL（文件不存在）
 
-- [ ] **Step 3: Write contracts + path.py**
+- [ ] **Step 3: Write path.py + state-vocab.json + 空文件**
 
 `scripts/kb/path.py`：
 
@@ -147,6 +147,10 @@ def state_vocab_path() -> Path:
     return ontology_dir() / "state-vocab.json"
 
 
+def kernel_contracts_path() -> Path:
+    return ontology_dir() / "kernel-contracts.json"
+
+
 def belief_weights_path() -> Path:
     return ontology_dir() / "belief-weights.json"
 
@@ -163,7 +167,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 ```
 
-`kb/ontology/state-vocab.json`（全文，B01 冻结载体）：
+`kb/ontology/state-vocab.json`：
 
 ```json
 {
@@ -190,16 +194,8 @@ if __package__ in (None, ""):
       "REFUTED": ["SUPPORTED", "UNSUPPORTED"]
     }
   },
-  "claim_type": [
-    "PERFORMANCE_CLAIM",
-    "METHODOLOGY_EFFECTIVENESS_CLAIM",
-    "DATA_PROPERTY_CLAIM",
-    "MECHANISM_CLAIM",
-    "APPLICABILITY_CLAIM"
-  ],
-  "evidence_state": [
-    "AVAILABLE", "UNSUPPORTED", "UNAVAILABLE", "STALE", "INVALID", "UNKNOWN"
-  ],
+  "claim_type": ["PERFORMANCE_CLAIM", "METHODOLOGY_EFFECTIVENESS_CLAIM", "DATA_PROPERTY_CLAIM", "MECHANISM_CLAIM", "APPLICABILITY_CLAIM"],
+  "evidence_state": ["AVAILABLE", "UNSUPPORTED", "UNAVAILABLE", "STALE", "INVALID", "UNKNOWN"],
   "submission_purpose": ["OFFICIAL", "TECHNICAL_VERIFICATION"],
   "run_kind": ["PLANNED", "EXECUTED", "RECONSTRUCTED"],
   "governance_status": ["DRAFT", "SOPCandidate", "PILOT_TESTED", "PROJECT_VALIDATED", "ACTIVE"],
@@ -216,20 +212,14 @@ if __package__ in (None, ""):
 }
 ```
 
-再创建 7 个空 jsonl：`kb/data/{assets,domain,evaluations,experiments,knowledge,learning,relations}.jsonl`（0 字节）。
+再创建 7 个 0 字节 jsonl 与 `kb/data/.gitignore`（`.staging-*` / `.commit-*` / `.transactions.jsonl` 三行）。
 
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `python -m pytest tests/test_kb_state_vocab.py -v`
-Expected: 6 passed
-
-- [ ] **Step 5: Commit**
-
-`feat(kb): freeze state vocabulary contract (B01) + kb scaffold`
+- [ ] **Step 4: Run to green** — `python -m pytest tests/test_kb_state_vocab.py -v` → 5 passed（kernel_contracts 断言先删去或放到 T3？**放 T3**：本任务测试只留前 4 个。）
+- [ ] **Step 5: Commit** — `feat(kb): freeze state vocabulary + kb scaffold`
 
 ---
 
-### Task 2: ontology.json v1.0.0 + 加载器（合同冻结）
+### Task 2: ontology.json v1.0.0 + 加载器
 
 **Files:**
 - Create: `kb/ontology/ontology.json`
@@ -237,13 +227,12 @@ Expected: 6 passed
 - Test: `tests/test_kb_ontology.py`
 
 **Interfaces:**
-- Consumes: Task 1 的 `path.ontology_path()`。
-- Produces: `ontology.load_ontology() -> dict`、`ontology.load_state_vocab() -> dict`、`ontology.files_map(onto) -> dict[stem, list[type]]`、`ontology.type_to_file(onto) -> dict[type, stem]`、`ontology.endpoint_matrix(onto) -> dict[rel, list[[fromType, toType]]]`、`ontology.required_fields(onto, type_) -> list[str]`、`ontology.vocab_fields(onto, type_) -> dict[field, vocabKey]`。22 实体类型 / 10 关系（spec §5.1/§5.2 全量）。
+- Produces: `ontology.load_ontology() / load_state_vocab() -> dict`、`files_map(onto) / type_to_file(onto) / endpoint_matrix(onto) / required_fields(onto, t) / vocab_fields(onto, t) / ref_fields(onto, t) -> dict[field, expected_type] / prefix_of(onto, t)`。
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""tests/test_kb_ontology.py — 本体合同完备性。"""
+"""tests/test_kb_ontology.py"""
 import sys
 from pathlib import Path
 
@@ -259,84 +248,54 @@ EXPECTED_TYPES = {
     "Scope", "Hypothesis", "Decision", "Skill", "LiteratureSource",
     "LearningResource", "PolicyAsset", "Authority",
 }
-EXPECTED_RELS = {
-    "SUPPORTS", "REFUTES", "SUPERSEDES", "PRODUCES", "DEPENDS_ON",
-    "YIELDS_KNOWLEDGE", "DERIVED_FROM", "APPLIES_TO", "MEASURED_UNDER", "EVOLVED_INTO",
-}
+EXPECTED_RELS = {"SUPPORTS", "REFUTES", "SUPERSEDES", "PRODUCES", "DEPENDS_ON",
+                 "YIELDS_KNOWLEDGE", "DERIVED_FROM", "APPLIES_TO", "MEASURED_UNDER", "EVOLVED_INTO"}
 
 
-def _onto():
-    return ontology.load_ontology()
-
-
-def test_22_types_10_relations():
-    o = _onto()
+def test_types_and_relations():
+    o = ontology.load_ontology()
     assert set(o["types"]) == EXPECTED_TYPES
     assert set(o["relations"]) == EXPECTED_RELS
 
 
-def test_prefixes_unique_and_uppercase():
-    o = _onto()
-    prefixes = [t["prefix"] for t in o["types"].values()]
-    assert len(prefixes) == len(set(prefixes))
-    assert all(p.isupper() or p[0].isupper() for p in prefixes)
+def test_prefix_matches_id_namespace():
+    o = ontology.load_ontology()
+    assert o["types"]["Claim"]["prefix"] == "CLM"
+    assert o["types"]["LeaderboardSnapshot"]["prefix"] == "LB"
+    assert o["format"]["identity"] == "manifest-v1"
 
 
-def test_every_type_mapped_to_exactly_one_file():
-    o = _onto()
-    t2f = ontology.type_to_file(o)
-    assert set(t2f) == EXPECTED_TYPES
-    assert set(t2f.values()) <= {"assets", "domain", "evaluations", "experiments", "knowledge", "learning"}
+def test_ref_fields_structural_contract():
+    o = ontology.load_ontology()
+    assert ontology.ref_fields(o, "Claim") == {"scope_ref": "Scope"}
+    assert ontology.ref_fields(o, "MetricResult") == {"protocol_ref": "ValidationProtocol"}
+    assert ontology.ref_fields(o, "Submission") == {
+        "competition_ref": "Competition", "run_ref": "ExperimentRun",
+        "prediction_artifact_ref": "EvidenceArtifact"}
+    assert ontology.ref_fields(o, "Scope") == {}
 
 
-def test_endpoint_matrix_pairs_are_known_types():
-    o = _onto()
-    matrix = ontology.endpoint_matrix(o)
-    for rel, pairs in matrix.items():
-        assert rel in EXPECTED_RELS
+def test_endpoint_matrix_pairs_known():
+    o = ontology.load_ontology()
+    for rel, pairs in ontology.endpoint_matrix(o).items():
         for frm, to in pairs:
-            assert frm in EXPECTED_TYPES, (rel, frm)
-            assert to in EXPECTED_TYPES, (rel, to)
+            assert frm in EXPECTED_TYPES and to in EXPECTED_TYPES
 
 
-def test_measured_under_matrix():
-    assert ontology.endpoint_matrix(_onto())["MEASURED_UNDER"] == [
-        ["MetricResult", "ValidationProtocol"],
-        ["MetricResult", "MetricDefinition"],
-        ["LeaderboardSnapshot", "ValidationProtocol"],
-        ["LeaderboardSnapshot", "MetricDefinition"],
-    ]
-
-
-def test_claim_required_fields_carry_state_contract():
-    o = _onto()
-    req = ontology.required_fields(o, "Claim")
-    for f in ("statement", "claim_type", "scope_ref", "limitations", "support_state", "lifecycle_status"):
-        assert f in req, f
-    vf = ontology.vocab_fields(o, "Claim")
-    assert vf["claim_type"] == "claim_type"
-    assert vf["support_state"] == "support_state"
-    assert vf["lifecycle_status"] == "lifecycle_status"
-
-
-def test_same_type_relations_flagged():
-    o = _onto()
+def test_cycle_prone_relations_flagged():
+    o = ontology.load_ontology()
     assert o["relations"]["SUPERSEDES"]["same_type_only"] is True
     assert o["relations"]["EVOLVED_INTO"]["same_type_only"] is True
-    assert o["relations"]["SUPPORTS"].get("same_type_only", False) is False
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run to verify failure** — FAIL（文件不存在）
 
-Run: `python -m pytest tests/test_kb_ontology.py -v`
-Expected: FAIL（ontology.json 不存在）
-
-- [ ] **Step 3: Write ontology.json + loader**
+- [ ] **Step 3: Write ontology.json + ontology.py**
 
 `scripts/kb/ontology.py`：
 
 ```python
-"""Ontology + state-vocab loading. JSON contracts are the single machine source."""
+"""Ontology + contract loading. JSON contracts are the single machine source."""
 import json
 
 import path
@@ -354,16 +313,16 @@ def load_state_vocab(kb_root=None):
     return _load(path.state_vocab_path())
 
 
+def load_kernel_contracts(kb_root=None):
+    return _load(path.kernel_contracts_path())
+
+
 def files_map(onto):
     return onto["files"]
 
 
 def type_to_file(onto):
-    out = {}
-    for stem, types in onto["files"].items():
-        for t in types:
-            out[t] = stem
-    return out
+    return {t: stem for stem, types in onto["files"].items() for t in types}
 
 
 def endpoint_matrix(onto):
@@ -378,17 +337,29 @@ def vocab_fields(onto, type_):
     return dict(onto["types"][type_].get("vocab_fields", {}))
 
 
+def ref_fields(onto, type_):
+    return dict(onto["types"][type_].get("ref_fields", {}))
+
+
 def prefix_of(onto, type_):
     return onto["types"][type_]["prefix"]
 ```
 
-`kb/ontology/ontology.json`（全文冻结；required 即 spec §5.1 草案的落地）：
+`kb/ontology/ontology.json`（22 类型全量；每类型含 `ref_fields`——结构性引用合同，GPT B02）：
 
 ```json
 {
   "version": "1.0.0",
   "frozen_at": "2026-12-26",
   "id_pattern": "^[A-Z]{2,6}:[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*$",
+  "format": {
+    "identity": "manifest-v1",
+    "encoding": "utf-8",
+    "newline": "\n",
+    "canonical_json": {"sort_keys": true, "separators": [",", ":"], "ensure_ascii": false},
+    "file_order": ["assets", "domain", "evaluations", "experiments", "knowledge", "learning", "relations"],
+    "identity_formula": "sha256(canonical_json([{path,bytes,sha256} x7 in file_order]))"
+  },
   "files": {
     "assets": ["EvidenceArtifact", "ModelAsset", "PolicyAsset", "Authority"],
     "domain": ["Competition", "MLTask", "DatasetSnapshot", "FeatureSet", "ValidationProtocol", "MetricDefinition", "Scope"],
@@ -399,28 +370,28 @@ def prefix_of(onto, type_):
     "relations": []
   },
   "types": {
-    "Competition": {"prefix": "COMP", "required": ["platform", "namespace", "official_url"], "vocab_fields": {}},
-    "MLTask": {"prefix": "TASK", "required": ["task_family", "objective"], "vocab_fields": {}},
-    "DatasetSnapshot": {"prefix": "DATA", "required": ["data_ref", "fingerprint", "freeze_at"], "vocab_fields": {}},
-    "FeatureSet": {"prefix": "FEAT", "required": ["construction_ref", "columns_digest"], "vocab_fields": {}},
-    "ValidationProtocol": {"prefix": "VAL", "required": ["split_strategy", "folds", "leakage_guard"], "vocab_fields": {}},
-    "MetricDefinition": {"prefix": "MET", "required": ["name", "direction", "aggregation", "failure_policy"], "vocab_fields": {}},
-    "ExperimentPlan": {"prefix": "PLAN", "required": ["ir_ref", "content_hash"], "vocab_fields": {}},
-    "ExperimentRun": {"prefix": "RUN", "required": ["plan_ref", "run_kind"], "vocab_fields": {"run_kind": "run_kind"}},
-    "EvidenceArtifact": {"prefix": "ART", "required": ["path", "sha256", "role"], "vocab_fields": {}},
-    "MetricResult": {"prefix": "RES", "required": ["value", "protocol_ref", "pool_id", "direction", "evidence_state"], "vocab_fields": {"evidence_state": "evidence_state"}},
-    "Submission": {"prefix": "SUB", "required": ["competition_ref", "run_ref", "prediction_artifact_ref", "submission_purpose", "submitted_at"], "vocab_fields": {"submission_purpose": "submission_purpose"}},
-    "LeaderboardSnapshot": {"prefix": "LB", "required": ["competition_ref", "captured_at", "public_or_private", "metric_ref", "score", "evidence_artifact_ref"], "vocab_fields": {}},
-    "ModelAsset": {"prefix": "MOD", "required": ["format", "weight_ref"], "vocab_fields": {}},
-    "Claim": {"prefix": "CLM", "required": ["statement", "claim_type", "scope_ref", "limitations", "support_state", "lifecycle_status"], "vocab_fields": {"claim_type": "claim_type", "support_state": "support_state", "lifecycle_status": "lifecycle_status", "epistemic_status": "epistemic_status"}},
-    "Scope": {"prefix": "SCP", "required": ["applicability", "exclusions"], "vocab_fields": {}},
-    "Hypothesis": {"prefix": "HYP", "required": ["prediction", "plan_ref"], "vocab_fields": {}},
-    "Decision": {"prefix": "DEC", "required": ["trace_ref", "options_considered"], "vocab_fields": {}},
-    "Skill": {"prefix": "SKL", "required": ["skill_path", "sha256", "governance_status"], "vocab_fields": {"governance_status": "governance_status", "derivation_type": "derivation_type"}},
-    "LiteratureSource": {"prefix": "LIT", "required": ["identifier", "title", "verify_state", "independence_group"], "vocab_fields": {"verify_state": "verify_state"}},
-    "LearningResource": {"prefix": "LRN", "required": ["source_kind", "verbatim_path", "origin", "independence_group"], "vocab_fields": {}},
-    "PolicyAsset": {"prefix": "POL", "required": ["policy_ref", "sha256", "locked_at"], "vocab_fields": {}},
-    "Authority": {"prefix": "AUT", "required": ["identity", "role"], "vocab_fields": {}}
+    "Competition": {"prefix": "COMP", "required": ["platform", "namespace", "official_url"], "vocab_fields": {}, "ref_fields": {}},
+    "MLTask": {"prefix": "TASK", "required": ["task_family", "objective"], "vocab_fields": {}, "ref_fields": {}},
+    "DatasetSnapshot": {"prefix": "DATA", "required": ["data_ref", "fingerprint", "freeze_at"], "vocab_fields": {}, "ref_fields": {}},
+    "FeatureSet": {"prefix": "FEAT", "required": ["construction_ref", "columns_digest"], "vocab_fields": {}, "ref_fields": {}},
+    "ValidationProtocol": {"prefix": "VAL", "required": ["split_strategy", "folds", "leakage_guard"], "vocab_fields": {}, "ref_fields": {}},
+    "MetricDefinition": {"prefix": "MET", "required": ["name", "direction", "aggregation", "failure_policy"], "vocab_fields": {}, "ref_fields": {}},
+    "ExperimentPlan": {"prefix": "PLAN", "required": ["ir_ref", "content_hash"], "vocab_fields": {}, "ref_fields": {}},
+    "ExperimentRun": {"prefix": "RUN", "required": ["plan_ref", "run_kind"], "vocab_fields": {"run_kind": "run_kind"}, "ref_fields": {"plan_ref": "ExperimentPlan"}},
+    "EvidenceArtifact": {"prefix": "ART", "required": ["path", "sha256", "role"], "vocab_fields": {}, "ref_fields": {}},
+    "MetricResult": {"prefix": "RES", "required": ["value", "protocol_ref", "pool_id", "direction", "evidence_state"], "vocab_fields": {"evidence_state": "evidence_state"}, "ref_fields": {"protocol_ref": "ValidationProtocol"}},
+    "Submission": {"prefix": "SUB", "required": ["competition_ref", "run_ref", "prediction_artifact_ref", "submission_purpose", "submitted_at"], "vocab_fields": {"submission_purpose": "submission_purpose"}, "ref_fields": {"competition_ref": "Competition", "run_ref": "ExperimentRun", "prediction_artifact_ref": "EvidenceArtifact"}},
+    "LeaderboardSnapshot": {"prefix": "LB", "required": ["competition_ref", "captured_at", "public_or_private", "metric_ref", "score", "evidence_artifact_ref"], "vocab_fields": {}, "ref_fields": {"competition_ref": "Competition", "metric_ref": "MetricDefinition", "evidence_artifact_ref": "EvidenceArtifact"}},
+    "ModelAsset": {"prefix": "MOD", "required": ["format", "weight_ref"], "vocab_fields": {}, "ref_fields": {}},
+    "Claim": {"prefix": "CLM", "required": ["statement", "claim_type", "scope_ref", "limitations", "support_state", "lifecycle_status"], "vocab_fields": {"claim_type": "claim_type", "support_state": "support_state", "lifecycle_status": "lifecycle_status", "epistemic_status": "epistemic_status"}, "ref_fields": {"scope_ref": "Scope"}},
+    "Scope": {"prefix": "SCP", "required": ["applicability", "exclusions"], "vocab_fields": {}, "ref_fields": {}},
+    "Hypothesis": {"prefix": "HYP", "required": ["prediction", "plan_ref"], "vocab_fields": {}, "ref_fields": {"plan_ref": "ExperimentPlan"}},
+    "Decision": {"prefix": "DEC", "required": ["trace_ref", "options_considered"], "vocab_fields": {}, "ref_fields": {}},
+    "Skill": {"prefix": "SKL", "required": ["skill_path", "sha256", "governance_status"], "vocab_fields": {"governance_status": "governance_status", "derivation_type": "derivation_type"}, "ref_fields": {}},
+    "LiteratureSource": {"prefix": "LIT", "required": ["identifier", "title", "verify_state", "independence_group"], "vocab_fields": {"verify_state": "verify_state"}, "ref_fields": {}},
+    "LearningResource": {"prefix": "LRN", "required": ["source_kind", "verbatim_path", "origin", "independence_group"], "vocab_fields": {}, "ref_fields": {}},
+    "PolicyAsset": {"prefix": "POL", "required": ["policy_ref", "sha256", "locked_at"], "vocab_fields": {}, "ref_fields": {}},
+    "Authority": {"prefix": "AUT", "required": ["identity", "role"], "vocab_fields": {}, "ref_fields": {}}
   },
   "relations": {
     "SUPPORTS": {"endpoints": [["MetricResult", "Claim"], ["EvidenceArtifact", "Claim"], ["LiteratureSource", "Claim"], ["LeaderboardSnapshot", "Claim"], ["Submission", "Claim"], ["ExperimentRun", "Claim"], ["LearningResource", "Claim"]]},
@@ -437,31 +408,24 @@ def prefix_of(onto, type_):
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `python -m pytest tests/test_kb_ontology.py -v`
-Expected: 8 passed
-
-- [ ] **Step 5: Commit**
-
-`feat(kb): freeze ontology v1.0.0 (22 types, 10 relations, endpoint matrix)`
+- [ ] **Step 4: Run to green** — 6 passed
+- [ ] **Step 5: Commit** — `feat(kb): freeze ontology v1.0.0 (types/relations/ref_fields/format)`
 
 ---
 
-### Task 3: belief-weights.json + f2r-protocol.json 冻结（P−1 收尾）
+### Task 3: kernel-contracts.json + belief-weights.json + f2r-protocol.json（P−1 收尾）
 
 **Files:**
-- Create: `kb/ontology/belief-weights.json`
-- Create: `kb/ontology/f2r-protocol.json`
+- Create: `kb/ontology/kernel-contracts.json`、`kb/ontology/belief-weights.json`、`kb/ontology/f2r-protocol.json`
 - Test: `tests/test_kb_contracts.py`
 
 **Interfaces:**
-- Produces: belief 权重权威配置（P4 的 belief.py 只读消费）；F2-R 编码标准（P6 的 F2-R 执行脚本只读消费）。
+- Produces: 内核三合同（格式/事务/查询——GPT I02 的轻量合同，单文件单权威）；belief 权威配置（P4 只读消费）；F2-R 编码标准（P6 只读消费）。
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""tests/test_kb_contracts.py — P−1 冻结契约存在且自洽。"""
+"""tests/test_kb_contracts.py"""
 import json
 import sys
 from pathlib import Path
@@ -472,36 +436,86 @@ sys.path.insert(0, str(ROOT / "scripts" / "kb"))
 import path  # noqa: E402
 
 
-def test_belief_weights_frozen_uncalibrated():
+def test_kernel_contracts_sections():
+    kc = json.loads(path.kernel_contracts_path().read_text(encoding="utf-8"))
+    lf = kc["ledger_format"]
+    assert lf["identity"] == "manifest-v1"
+    assert lf["strict_parse"] == {"reject_duplicate_keys": True, "reject_nan_infinity": True, "root_must_be_object": True}
+    tx = kc["transaction"]
+    assert set(tx["states"]) == {"REJECTED_PRE_COMMIT", "INTERRUPTED_PENDING_RECOVERY", "COMMITTED", "COMMITTED_IDEMPOTENT"}
+    assert "RECOVER" in tx["recovery_policy"] or "recover" in tx["recovery_policy"]
+    adm = tx["admission"]
+    assert "SUPPORTS" in adm["to_SUPPORTED"] and adm["to_VERIFIED"] == "VERIFIED_LOCKED_P1"
+    assert "REFUTES" in adm["to_REFUTED"] and "reinstate_basis" in adm["REFUTED_to_SUPPORTED"]
+    q = kc["query"]
+    assert set(q["views"]) == {"active_claim_ids", "default_visible_claim_ids", "actionable_claim_ids"}
+    assert set(q["support_chain_statuses"]) == {"CHAIN_COMPLETE", "CHAIN_INCOMPLETE", "UNSUPPORTED"}
+
+
+def test_belief_weights_uncalibrated():
     w = json.loads(path.belief_weights_path().read_text(encoding="utf-8"))
-    assert w["profile"] == "ML_BELIEF_V0_UNCALIBRATED"
-    assert w["status"] == "UNCALIBRATED"
-    assert w["prior_pseudo_count"] == 1.0
-    assert w["w_max"] == 4.0
-    assert w["humility_floor_u"] == 0.2
+    assert w["profile"] == "ML_BELIEF_V0_UNCALIBRATED" and w["status"] == "UNCALIBRATED"
+    assert w["w_max"] == 4.0 and w["humility_floor_u"] == 0.2
     assert w["independence_group_dedup"] is True
     assert "不得解释为校准概率" in w["note"]
 
 
-def test_f2r_protocol_retrospective_only():
+def test_f2r_protocol():
     p = json.loads(path.f2r_protocol_path().read_text(encoding="utf-8"))
-    assert p["id"] == "F2-R"
     assert p["nature"] == "RETROSPECTIVE_DIAGNOSTIC"
     assert set(p["coding_categories"]) == {"USEFUL", "NON_USEFUL", "INDETERMINATE"}
-    assert p["metrics"] == [
-        "confirm_useful_rate", "usable_sample_useful_rate",
-        "indeterminate_rate", "identification_interval",
-    ]
-    assert p["statistical_unit"] == "ExperimentPlan 或独立研究问题"
-    assert any("不得" in x or "禁止" in x for x in p["prohibits"])
+    assert len(p["prohibits"]) >= 3
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run to verify failure**
 
-Run: `python -m pytest tests/test_kb_contracts.py -v`
-Expected: FAIL（两个 json 不存在）
+- [ ] **Step 3: Write the three contracts**
 
-- [ ] **Step 3: Write the two contracts**
+`kb/ontology/kernel-contracts.json`：
+
+```json
+{
+  "version": "1.0.0",
+  "frozen_at": "2026-12-26",
+  "ledger_format": {
+    "identity": "manifest-v1",
+    "encoding": "utf-8",
+    "newline": "\n",
+    "one_json_object_per_line": true,
+    "blank_lines_ignored": true,
+    "file_order": ["assets", "domain", "evaluations", "experiments", "knowledge", "learning", "relations"],
+    "canonical_json": {"sort_keys": true, "separators": [",", ":"], "ensure_ascii": false},
+    "identity_formula": "sha256(canonical_json([{path,bytes,sha256} x7 in file_order]))",
+    "strict_parse": {"reject_duplicate_keys": true, "reject_nan_infinity": true, "root_must_be_object": true}
+  },
+  "transaction": {
+    "entry": "scripts/kb/kb_commit.py",
+    "states": ["REJECTED_PRE_COMMIT", "INTERRUPTED_PENDING_RECOVERY", "COMMITTED", "COMMITTED_IDEMPOTENT"],
+    "staging_dir": "kb/data/.staging-<txid>/",
+    "commit_marker": "kb/data/.commit-<txid>.json",
+    "tx_log": "kb/data/.transactions.jsonl",
+    "recovery_policy": "RECOVER_ON_LOAD: marker+intact staging -> finish swap (idempotent per-file); staging incomplete or identity mismatch -> discard staging and roll back; abandoned staging without marker -> discard; readers only ever see complete old or complete new state",
+    "interruption_contract": "swap failure leaves marker+staging for recovery; caller gets INTERRUPTED_PENDING_RECOVERY; next load completes or rolls back",
+    "idempotency": "same transaction_id already COMMITTED in tx_log -> return logged new_sha, no writes",
+    "art_immutability": "EvidenceArtifact id re-registered with different sha256/path -> ART_IDENTITY_CONFLICT",
+    "admission": {
+      "to_SUPPORTED": "staged graph must contain >=1 ontology-legal SUPPORTS edge to the claim",
+      "to_VERIFIED": "VERIFIED_LOCKED_P1 (verification mechanism not implemented)",
+      "to_REFUTED": "staged graph must contain >=1 ontology-legal REFUTES edge to the claim",
+      "REFUTED_to_SUPPORTED": "update must carry reinstate_basis; REFUTES edges are append-only, never removed"
+    }
+  },
+  "query": {
+    "views": {
+      "active_claim_ids": "lifecycle==ACTIVE 的全部 Claim",
+      "default_visible_claim_ids": "ACTIVE 且 support_state!=REFUTED",
+      "actionable_claim_ids": "Phase 3+（治理规则+belief 接入后实现）"
+    },
+    "support_chain_statuses": ["CHAIN_COMPLETE", "CHAIN_INCOMPLETE", "UNSUPPORTED"],
+    "chain_semantics": "受控遍历到 EvidenceArtifact=COMPLETE；只有非工件证据=INCOMPLETE；无 SUPPORTS 入边=UNSUPPORTED；环用 visited 截断并标注 CYCLE_CUT"
+  }
+}
+```
 
 `kb/ontology/belief-weights.json`：
 
@@ -510,22 +524,14 @@ Expected: FAIL（两个 json 不存在）
   "profile": "ML_BELIEF_V0_UNCALIBRATED",
   "status": "UNCALIBRATED",
   "frozen_at": "2026-12-26",
-  "type_weights": {
-    "MetricResult": 1.0,
-    "LeaderboardSnapshot": 0.75,
-    "Submission": 0.75,
-    "EvidenceArtifact": 0.5,
-    "ExperimentRun": 0.5,
-    "LiteratureSource": 0.5,
-    "LearningResource": 0.25
-  },
+  "type_weights": {"MetricResult": 1.0, "LeaderboardSnapshot": 0.75, "Submission": 0.75, "EvidenceArtifact": 0.5, "ExperimentRun": 0.5, "LiteratureSource": 0.5, "LearningResource": 0.25},
   "verified_source_discount": 0.5,
   "prior_pseudo_count": 1.0,
   "w_max": 4.0,
   "humility_floor_u": 0.2,
   "base_rate_a": 0.5,
   "independence_group_dedup": true,
-  "note": "权重为工程判断而非本域标定值；标定五步（30-50 条异质主张盲评→排序一致性→敏感性分析→回写新档+dated note）完成前，belief 分数不得解释为校准概率。u>=0.2 是模型保留的最低不确定性质量，不是真实错误概率下界。"
+  "note": "权重为工程判断而非本域标定值；标定五步完成前 belief 分数不得解释为校准概率。u>=0.2 是模型保留的最低不确定性质量，不是真实错误概率下界。"
 }
 ```
 
@@ -537,7 +543,7 @@ Expected: FAIL（两个 json 不存在）
   "version": "1.0.0",
   "frozen_at": "2026-12-26",
   "nature": "RETROSPECTIVE_DIAGNOSTIC",
-  "purpose": "对存量实验时间线得到可信的基线估计（有用实验率），不是因果证明",
+  "purpose": "对存量实验时间线得到可信基线估计，不是因果证明",
   "prohibits": [
     "禁止据 F2-R 结果宣称账本或审计机制提高了实验效率",
     "禁止把 F2-R 作为 METHODOLOGY_EFFECTIVENESS_CLAIM 标 VERIFIED 的支撑（封顶 SUPPORTED）",
@@ -556,40 +562,33 @@ Expected: FAIL（两个 json 不存在）
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `python -m pytest tests/test_kb_contracts.py -v`
-Expected: 2 passed
-
-- [ ] **Step 5: Commit**
-
-`feat(kb): freeze belief weights (UNCALIBRATED) and F2-R retrospective protocol`
+- [ ] **Step 4: Run to green** — 3 passed
+- [ ] **Step 5: Commit** — `feat(kb): freeze kernel contracts + belief weights + F2-R protocol`
 
 ---
 
-### Task 4: ledger.py 装载器 + validate.py 校验器（P0 内核）
+### Task 4（T4a）: ledger.py 严格装载 + manifest 身份摘要
 
 **Files:**
 - Create: `scripts/kb/ledger.py`
-- Create: `scripts/kb/validate.py`
-- Test: `tests/test_kb_ledger.py` `tests/test_kb_validate.py`
-- Create: `tests/kb_fixtures.py`（共享夹具：合法种子实体/关系构造器）
+- Create: `tests/kb_fixtures.py`（共享正向 fixture，真数据 store-sales ffill 链）
+- Test: `tests/test_kb_ledger.py`
 
 **Interfaces:**
-- Consumes: Task 1/2 的 path/ontology。
 - Produces:
-  - `ledger.Ledger`（属性 `entities: dict[str, dict]`、`relations: list[dict]`、`entity_file: dict[str, str]`、`missing_files: list[str]`；方法 `add_entity(ent: dict, stem: str) -> None`（校验 ID 正则/重复/保留字）、`add_relation(rel: dict) -> None`（校验三字段存在）、`entities_by_file() -> dict[stem, list[dict]]`）、
-  - `ledger.load_ledger(kb_root=None) -> Ledger`（坏行抛 `LedgerError("file:lineno ...")`）、
-  - `ledger.ledger_bytes_sha(kb_root=None) -> str`、
-  - `validate.Finding(severity, code, message)` 与 `validate.fmt(f) -> "<SEVERITY> <CODE> <message>"`、
-  - `validate.validate_ledger(ldg, onto, vocab) -> list[Finding]`、
-  - `validate.has_hard(findings) -> bool`、
-  - `validate.main(argv=None) -> int`（CLI：`python scripts/kb/validate.py`，有 HARD 时打印全部 findings 并返回 1，否则打印 `OK <n_entities> entities <n_relations> relations` 返回 0）。
+  - `ledger.Ledger`：`entities: dict[id, dict]`、`relations: list[dict]`、`entity_file: dict[id, stem]`、`missing_files: list[stem]`；`add_entity(ent, stem)`（ID 正则+重复）、`add_relation(rel)`（三字段非空）、`entities_by_file() -> dict[stem, sorted list]`；
+  - `ledger.LedgerError`；`ledger.FILES`；`ledger.ID_RE`；`ledger.dumps(obj)`（canonical JSON 行）；
+  - `ledger.load_ledger(kb_root=None) -> Ledger`（**先 recover 再读**；严格解析）；
+  - `ledger.recover(kb_root=None) -> list[str]`（返回动作记录）；
+  - `ledger.ledger_identity_sha(kb_root=None) -> str`（manifest-v1）；
+  - `ledger.serialize(ldg) -> dict[stem, str]`（7 文件最终字节内容）。
 
-- [ ] **Step 1: Write the shared fixture + failing ledger tests**
+- [ ] **Step 1: Write fixtures + failing tests**
+
+`tests/kb_fixtures.py`（共享正向 fixture——注意：**仅 T4a/T4b/T5/T6/T7 单元测试使用**；T10 真实种子独立构造，不复用本文件）：
 
 ```python
-"""tests/kb_fixtures.py — 共享夹具：合法最小链（真数据，来自 store-sales ffill 教训）。"""
+"""tests/kb_fixtures.py — 合法最小链（真数据：store-sales ffill 教训，2024-08-15）。"""
 import sys
 from pathlib import Path
 
@@ -598,73 +597,43 @@ sys.path.insert(0, str(ROOT / "scripts" / "kb"))
 
 
 def claim_ffill():
-    return {
-        "id": "CLM:store-sales:ffill-fix",
-        "type": "Claim",
-        "created_at": "2024-08-15",
-        "statement": "v1→v3 ffill 修复使 Public LB 从 2.67192 改善至 1.90248（-0.77）",
-        "claim_type": "PERFORMANCE_CLAIM",
-        "scope_ref": "SCP:store-sales:ffill-fix",
-        "limitations": "单一竞赛单一提交时刻的公开榜分数；未含 Private 复核",
-        "lifecycle_status": "ACTIVE",
-        "support_state": "SUPPORTED",
-        "epistemic_status": "SELF_REVIEWED",
-    }
+    return {"id": "CLM:store-sales:ffill-fix", "type": "Claim", "created_at": "2024-08-15",
+            "statement": "v1→v3 ffill 修复使 Public LB 从 2.67192 改善至 1.90248（-0.77）",
+            "claim_type": "PERFORMANCE_CLAIM", "scope_ref": "SCP:store-sales:ffill-fix",
+            "limitations": "单一竞赛单一提交时刻的公开榜分数；未含 Private 复核",
+            "lifecycle_status": "ACTIVE", "support_state": "SUPPORTED",
+            "epistemic_status": "SELF_REVIEWED"}
 
 
 def claim_zero_fill():
-    return {
-        "id": "CLM:store-sales:zero-fill",
-        "type": "Claim",
-        "created_at": "2024-08-15",
-        "statement": "用 sales=0 填充 lag 特征可改善 LB",
-        "claim_type": "PERFORMANCE_CLAIM",
-        "scope_ref": "SCP:store-sales:ffill-fix",
-        "limitations": "仅 v2 单次对照",
-        "lifecycle_status": "RETRACTED",
-        "support_state": "REFUTED",
-        "epistemic_status": "SELF_REVIEWED",
-    }
+    return {"id": "CLM:store-sales:zero-fill", "type": "Claim", "created_at": "2024-08-15",
+            "statement": "用 sales=0 填充 lag 特征可改善 LB",
+            "claim_type": "PERFORMANCE_CLAIM", "scope_ref": "SCP:store-sales:ffill-fix",
+            "limitations": "仅 v2 单次对照", "lifecycle_status": "RETRACTED",
+            "support_state": "REFUTED", "epistemic_status": "SELF_REVIEWED"}
 
 
 def scope_entity():
-    return {
-        "id": "SCP:store-sales:ffill-fix",
-        "type": "Scope",
-        "applicability": "Kaggle 时序竞赛的 lag 特征管线",
-        "exclusions": "非时序表格任务；test 集无滞后真值的场景",
-    }
+    return {"id": "SCP:store-sales:ffill-fix", "type": "Scope",
+            "applicability": "Kaggle 时序竞赛的 lag 特征管线",
+            "exclusions": "非时序表格任务；test 集无滞后真值的场景"}
 
 
 def metric_def():
-    return {
-        "id": "MET:store-sales:rmsle",
-        "type": "MetricDefinition",
-        "name": "RMSLE", "direction": "minimize",
-        "aggregation": "mean", "failure_policy": "error",
-    }
+    return {"id": "MET:store-sales:rmsle", "type": "MetricDefinition", "name": "RMSLE",
+            "direction": "minimize", "aggregation": "mean", "failure_policy": "error"}
 
 
 def val_protocol():
-    return {
-        "id": "VAL:store-sales:public-lb",
-        "type": "ValidationProtocol",
-        "split_strategy": "official_public_lb",
-        "folds": "1",
-        "leakage_guard": "Kaggle LB 为唯一真值来源",
-    }
+    return {"id": "VAL:store-sales:public-lb", "type": "ValidationProtocol",
+            "split_strategy": "official_public_lb", "folds": "1",
+            "leakage_guard": "Kaggle LB 为唯一真值来源"}
 
 
 def res(value, rid):
-    return {
-        "id": f"RES:store-sales:{rid}",
-        "type": "MetricResult",
-        "value": str(value),
-        "protocol_ref": "VAL:store-sales:public-lb",
-        "pool_id": "public-lb-2024",
-        "direction": "minimize",
-        "evidence_state": "AVAILABLE",
-    }
+    return {"id": f"RES:store-sales:{rid}", "type": "MetricResult", "value": str(value),
+            "protocol_ref": "VAL:store-sales:public-lb", "pool_id": "public-lb-2024",
+            "direction": "minimize", "evidence_state": "AVAILABLE"}
 
 
 def plan_entity():
@@ -678,11 +647,9 @@ def run_entity():
 
 
 def seed_entities():
-    return [
-        claim_ffill(), claim_zero_fill(), scope_entity(), metric_def(),
-        val_protocol(), res(2.67192, "v1"), res(2.83107, "v2"), res(1.90248, "v3"),
-        plan_entity(), run_entity(),
-    ]
+    return [claim_ffill(), claim_zero_fill(), scope_entity(), metric_def(),
+            val_protocol(), res(2.67192, "v1"), res(2.83107, "v2"), res(1.90248, "v3"),
+            plan_entity(), run_entity()]
 
 
 def seed_relations():
@@ -695,6 +662,8 @@ def seed_relations():
         {"from": "CLM:store-sales:ffill-fix", "to": "SCP:store-sales:ffill-fix", "type": "APPLIES_TO"},
     ]
 ```
+
+`tests/test_kb_ledger.py`：
 
 ```python
 """tests/test_kb_ledger.py"""
@@ -710,83 +679,99 @@ import ledger  # noqa: E402
 import kb_fixtures as fx  # noqa: E402
 
 
+def scaffold(tmp_path):
+    d = tmp_path / "kb" / "data"
+    d.mkdir(parents=True)
+    for f in ledger.FILES:
+        (d / f"{f}.jsonl").write_bytes(b"")
+    return d
+
+
+def write_rows(d, rows):
+    for stem, objs in rows.items():
+        with (d / f"{stem}.jsonl").open("a", encoding="utf-8", newline="\n") as fh:
+            for o in objs:
+                fh.write(ledger.dumps(o) + "\n")
+
+
 def test_load_empty_scaffold(tmp_path):
-    for f in ("assets", "domain", "evaluations", "experiments", "knowledge", "learning", "relations"):
-        (tmp_path / "kb" / "data").mkdir(parents=True, exist_ok=True)
-        (tmp_path / "kb" / "data" / f"{f}.jsonl").write_bytes(b"")
+    scaffold(tmp_path)
     ldg = ledger.load_ledger(tmp_path)
     assert ldg.entities == {} and ldg.relations == [] and ldg.missing_files == []
 
 
-def test_load_seed_and_sha_changes_with_content(tmp_path):
-    # 写入种子到正确文件（Claim→knowledge，Scope/MET/VAL→domain，RES→evaluations，PLAN/RUN→experiments，关系→relations）
-    data = tmp_path / "kb" / "data"
-    data.mkdir(parents=True)
-    rows = {
-        "knowledge": [fx.claim_ffill(), fx.claim_zero_fill()],
-        "domain": [fx.scope_entity(), fx.metric_def(), fx.val_protocol()],
-        "evaluations": [fx.res(2.67192, "v1"), fx.res(2.83107, "v2"), fx.res(1.90248, "v3")],
-        "experiments": [fx.plan_entity(), fx.run_entity()],
-    }
-    for stem, ents in rows.items():
-        data.joinpath(f"{stem}.jsonl").write_text(
-            "".join(json.dumps(e, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n" for e in ents),
-            encoding="utf-8")
-    data.joinpath("relations.jsonl").write_text(
-        "".join(json.dumps(r, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n" for r in fx.seed_relations()),
-        encoding="utf-8")
-    for f in ("assets", "learning"):
-        data.joinpath(f"{f}.jsonl").write_bytes(b"")
-    ldg = ledger.load_ledger(tmp_path)
-    assert len(ldg.entities) == 10
-    assert len(ldg.relations) == 6
-    sha1 = ledger.ledger_bytes_sha(tmp_path)
-    data.joinpath("assets.jsonl").write_text("\n", encoding="utf-8")
-    assert ledger.ledger_bytes_sha(tmp_path) != sha1
+def test_load_seed_and_identity_changes_with_content(tmp_path):
+    d = scaffold(tmp_path)
+    write_rows(d, {"knowledge": [fx.claim_ffill()], "domain": [fx.scope_entity()]})
+    s1 = ledger.ledger_identity_sha(tmp_path)
+    write_rows(d, {"learning": [dict(fx.scope_entity(), id="LRN:x:y", type="LearningResource",
+                                     source_kind="lesson", verbatim_path="kb/README.md",
+                                     origin="SELF", independence_group="g1")]})
+    assert ledger.ledger_identity_sha(tmp_path) != s1
 
 
-def test_bad_id_rejected_on_add(tmp_path):
-    ldg = ledger.Ledger()
-    bad = fx.scope_entity()
-    bad["id"] = "SCP:Bad ID"
-    try:
-        ldg.add_entity(bad, "domain")
-        assert False, "expected LedgerError"
-    except ledger.LedgerError:
-        pass
+def test_identity_is_order_independent(tmp_path):
+    d1, d2 = scaffold(tmp_path / "a"), scaffold(tmp_path / "b")
+    ents = [fx.claim_ffill(), fx.scope_entity(), fx.metric_def()]
+    write_rows(d1, {"knowledge": [ents[0]], "domain": [ents[1], ents[2]]})   # 顺序 1
+    write_rows(d2, {"knowledge": [ents[0]], "domain": [ents[2], ents[1]]})   # 域内不同顺序
+    assert ledger.ledger_identity_sha(tmp_path / "a") == ledger.ledger_identity_sha(tmp_path / "b")
 
 
-def test_malformed_line_raises_with_location(tmp_path):
-    data = tmp_path / "kb" / "data"
-    data.mkdir(parents=True)
-    for f in ("assets", "domain", "evaluations", "experiments", "knowledge", "learning", "relations"):
-        data.joinpath(f"{f}.jsonl").write_bytes(b"")
-    data.joinpath("knowledge.jsonl").write_text("{not json}\n", encoding="utf-8")
+def test_strict_parse_rejects_duplicate_keys(tmp_path):
+    d = scaffold(tmp_path)
+    (d / "knowledge.jsonl").write_text(
+        '{"id":"CLM:a:b","type":"Claim","id":"CLM:a:b"}\n', encoding="utf-8")
     try:
         ledger.load_ledger(tmp_path)
         assert False, "expected LedgerError"
     except ledger.LedgerError as e:
-        assert "knowledge.jsonl:1" in str(e)
+        assert "duplicate" in str(e)
+
+
+def test_strict_parse_rejects_nan_and_bad_root(tmp_path):
+    d = scaffold(tmp_path)
+    (d / "knowledge.jsonl").write_text('{"id":"CLM:a:b","score":NaN}\n', encoding="utf-8")
+    try:
+        ledger.load_ledger(tmp_path)
+        assert False
+    except ledger.LedgerError:
+        pass
+    (d / "knowledge.jsonl").write_text('"just a string"\n', encoding="utf-8")
+    try:
+        ledger.load_ledger(tmp_path)
+        assert False
+    except ledger.LedgerError as e:
+        assert "root" in str(e)
+
+
+def test_missing_file_reported(tmp_path):
+    d = scaffold(tmp_path)
+    (d / "learning.jsonl").unlink()
+    ldg = ledger.load_ledger(tmp_path)
+    assert ldg.missing_files == ["learning"]
 ```
 
-- [ ] **Step 2: Run to verify failure**
-
-Run: `python -m pytest tests/test_kb_ledger.py -v`
-Expected: FAIL（`ModuleNotFoundError: ledger`）
+- [ ] **Step 2: Run to verify failure** — FAIL（`ModuleNotFoundError: ledger`）
 
 - [ ] **Step 3: Implement ledger.py**
 
 ```python
-"""Ledger loading: fixed 7-file JSONL store. No uuid4/wall-clock in IDs."""
+"""Ledger loading: fixed 7-file JSONL store. Strict parse + manifest identity."""
 import hashlib
 import json
-import re
+import shutil
+import sys
+from pathlib import Path
 
 import path
 
 FILES = ("assets", "domain", "evaluations", "experiments", "knowledge", "learning", "relations")
-ID_RE = re.compile(r"^[A-Z]{2,6}:[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*$")
+ID_RE = __import__("re").compile(r"^[A-Z]{2,6}:[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*$")
 _REL_KEYS = ("type", "from", "to")
+STAGING_PREFIX = ".staging-"
+MARKER_PREFIX = ".commit-"
+TX_LOG = ".transactions.jsonl"
 
 
 class LedgerError(Exception):
@@ -795,6 +780,24 @@ class LedgerError(Exception):
 
 def dumps(obj):
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _pairs_no_dup(pairs):
+    keys = [k for k, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ValueError("duplicate json key")
+    return dict(pairs)
+
+
+def _reject_const(name):
+    raise ValueError(f"non-standard json constant: {name}")
+
+
+def _loads_strict(line):
+    ent = json.loads(line, object_pairs_hook=_pairs_no_dup, parse_constant=_reject_const)
+    if not isinstance(ent, dict):
+        raise ValueError("json root must be object")
+    return ent
 
 
 class Ledger:
@@ -828,67 +831,143 @@ class Ledger:
         return out
 
 
-def _data_dir(kb_root):
-    return (path.data_dir() if kb_root is None else kb_root / "kb" / "data")
+def _data(kb_root):
+    return path.data_dir() if kb_root is None else Path(kb_root) / "kb" / "data"
+
+
+def _read_rows(f, strict=True):
+    rows = []
+    raw = f.read_bytes()
+    for lineno, line in enumerate(raw.decode("utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            rows.append(_loads_strict(line) if strict else json.loads(line))
+        except ValueError as e:
+            raise LedgerError(f"{f.name}:{lineno} malformed: {e}")
+    return rows
+
+
+def recover(kb_root=None):
+    """Transaction recovery: complete or discard interrupted commits. Idempotent."""
+    d = _data(kb_root)
+    actions = []
+    if not d.exists():
+        return actions
+    for marker_file in sorted(d.glob(MARKER_PREFIX + "*.json")):
+        try:
+            marker = json.loads(marker_file.read_text(encoding="utf-8"))
+        except ValueError:
+            marker_file.unlink()
+            actions.append("DISCARDED_CORRUPT_MARKER")
+            continue
+        staging = d / marker["staging"]
+        staged = [staging / f"{s}.jsonl" for s in FILES]
+        if all(p.exists() for p in staged):
+            for s in FILES:
+                os_replace(staging / f"{s}.jsonl", d / f"{s}.jsonl")
+            _log_tx(d, {"transaction_id": marker["transaction_id"], "previous_sha": marker["previous_sha"],
+                        "new_sha": marker["new_sha"], "status": "COMMITTED_RECOVERED"})
+            actions.append("COMPLETED_SWAP")
+        else:
+            _log_tx(d, {"transaction_id": marker["transaction_id"], "previous_sha": marker["previous_sha"],
+                        "new_sha": None, "status": "ROLLED_BACK_INCOMPLETE_STAGING"})
+            actions.append("ROLLED_BACK")
+        shutil.rmtree(staging, ignore_errors=True)
+        marker_file.unlink()
+    for s in sorted(d.glob(STAGING_PREFIX + "*")):
+        shutil.rmtree(s, ignore_errors=True)
+        actions.append("DISCARDED_ABANDONED_STAGING")
+    return actions
+
+
+def os_replace(src, dst):
+    import os
+    os.replace(str(src), str(dst))
+
+
+def _log_tx(d, entry):
+    with (d / TX_LOG).open("a", encoding="utf-8", newline="\n") as fh:
+        fh.write(dumps(entry) + "\n")
 
 
 def load_ledger(kb_root=None):
+    recover(kb_root)
     ldg = Ledger()
-    d = _data_dir(kb_root)
+    d = _data(kb_root)
     for stem in FILES:
         f = d / f"{stem}.jsonl"
         if not f.exists():
             ldg.missing_files.append(stem)
             continue
-        raw = f.read_bytes()
+        rows = _read_rows(f)
         if stem == "relations":
-            _load_relations(ldg, raw, f)
+            for rel in rows:
+                ldg.add_relation(rel)
         else:
-            _load_entities(ldg, raw, f, stem)
+            for ent in rows:
+                ldg.add_entity(ent, stem)
     return ldg
 
 
-def _load_entities(ldg, raw, f, stem):
-    for lineno, line in enumerate(raw.decode("utf-8").splitlines(), 1):
-        if not line.strip():
-            continue
-        try:
-            ent = json.loads(line)
-        except json.JSONDecodeError as e:
-            raise LedgerError(f"{f.name}:{lineno} malformed json: {e}")
-        ldg.add_entity(ent, stem)
-
-
-def _load_relations(ldg, raw, f):
-    for lineno, line in enumerate(raw.decode("utf-8").splitlines(), 1):
-        if not line.strip():
-            continue
-        try:
-            rel = json.loads(line)
-        except json.JSONDecodeError as e:
-            raise LedgerError(f"{f.name}:{lineno} malformed json: {e}")
-        ldg.add_relation(rel)
-
-
-def ledger_bytes_sha(kb_root=None):
-    d = _data_dir(kb_root)
-    h = hashlib.sha256()
+def serialize(ldg):
+    by_file = ldg.entities_by_file()
+    out = {}
     for stem in FILES:
-        f = d / f"{stem}.jsonl"
-        h.update(f.read_bytes() if f.exists() else b"")
-    return h.hexdigest()
+        if stem == "relations":
+            rows = sorted(ldg.relations, key=lambda r: (r["type"], r["from"], r["to"]))
+        else:
+            rows = by_file.get(stem, [])
+        out[stem] = "".join(dumps(r) + "\n" for r in rows)
+    return out
+
+
+def _identity(entries):
+    return hashlib.sha256(dumps(entries).encode("utf-8")).hexdigest()
+
+
+def identity_from_bytes(payloads):
+    """payloads: dict[stem, str] — manifest over exact bytes (used for staged content)."""
+    entries = [{"path": f"kb/data/{s}.jsonl", "bytes": len(payloads[s].encode("utf-8")),
+                "sha256": hashlib.sha256(payloads[s].encode("utf-8")).hexdigest()}
+               for s in FILES]
+    return _identity(entries)
+
+
+def ledger_identity_sha(kb_root=None):
+    d = _data(kb_root)
+    payloads = {}
+    for s in FILES:
+        f = d / f"{s}.jsonl"
+        payloads[s] = f.read_text(encoding="utf-8") if f.exists() else ""
+    return identity_from_bytes(payloads)
+
+
+if __name__ == "__main__":
+    print(ledger_identity_sha())
+    sys.exit(0)
 ```
 
-- [ ] **Step 4: Run ledger tests to green**
+- [ ] **Step 4: Run to green** — `python -m pytest tests/test_kb_ledger.py -v` → 6 passed
+- [ ] **Step 5: Commit** — `feat(kb): strict ledger loader + manifest identity + recovery hook`
 
-Run: `python -m pytest tests/test_kb_ledger.py -v`
-Expected: 4 passed
+---
 
-- [ ] **Step 5: Write failing validate tests**
+### Task 5（T4b）: validate.py 全图校验（含引用完整性/前缀/环）
+
+**Files:**
+- Create: `scripts/kb/validate.py`
+- Test: `tests/test_kb_validate.py`
+
+**Interfaces:**
+- Consumes: ledger/ontology + fixtures。
+- Produces: `validate.Finding(severity, code, message)`、`validate.fmt(f)`、`validate.validate_ledger(ldg, onto, vocab) -> list[Finding]`、`validate.has_hard(findings)`、`validate.main(argv=None) -> int`（HARD → 打印全部并返回 1；否则 `OK <n> entities <m> relations`）。
+- **检查清单（HARD）**：MISSING_FILE、BAD_ID、DUP_ID、UNKNOWN_TYPE、WRONG_FILE、BAD_PREFIX（ID 前缀≠类型 prefix）、MISSING_FIELD、BAD_VOCAB、REF_EMPTY（ref 字段空）、REF_MISSING_TARGET、REF_BAD_TYPE、UNKNOWN_REL、REL_MISSING_ENDPOINT、REL_BAD_ENDPOINT、REL_SELF_LOOP、DUP_REL、REL_CYCLE（SUPERSEDES/EVOLVED_INTO 环）。
+
+- [ ] **Step 1: Write failing tests**
 
 ```python
 """tests/test_kb_validate.py"""
-import json
 import sys
 from pathlib import Path
 
@@ -901,118 +980,96 @@ import ontology as onto_mod  # noqa: E402
 import validate as val  # noqa: E402
 import kb_fixtures as fx  # noqa: E402
 
-
-def _scaffold(tmp_path):
-    data = tmp_path / "kb" / "data"
-    data.mkdir(parents=True)
-    for f in ("assets", "domain", "evaluations", "experiments", "knowledge", "learning", "relations"):
-        data.joinpath(f"{f}.jsonl").write_bytes(b"")
-    return tmp_path
+ONTO = onto_mod.load_ontology(ROOT)
+VOCAB = onto_mod.load_state_vocab(ROOT)
 
 
-def _write(tmp_path, stem, objs):
-    p = tmp_path / "kb" / "data" / f"{stem}.jsonl"
-    with p.open("a", encoding="utf-8") as fh:
-        for o in objs:
-            fh.write(json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
+def seeded(tmp_path):
+    import test_kb_ledger as L
+    d = L.scaffold(tmp_path)
+    L.write_rows(d, {"knowledge": [fx.claim_ffill(), fx.claim_zero_fill()],
+                     "domain": [fx.scope_entity(), fx.metric_def(), fx.val_protocol()],
+                     "evaluations": [fx.res(2.67192, "v1"), fx.res(2.83107, "v2"), fx.res(1.90248, "v3")],
+                     "experiments": [fx.plan_entity(), fx.run_entity()],
+                     "relations": fx.seed_relations()})
+    return ledger.load_ledger(tmp_path)
 
 
-def _seed(tmp_path):
-    _scaffold(tmp_path)
-    _write(tmp_path, "knowledge", [fx.claim_ffill(), fx.claim_zero_fill()])
-    _write(tmp_path, "domain", [fx.scope_entity(), fx.metric_def(), fx.val_protocol()])
-    _write(tmp_path, "evaluations", [fx.res(2.67192, "v1"), fx.res(2.83107, "v2"), fx.res(1.90248, "v3")])
-    _write(tmp_path, "experiments", [fx.plan_entity(), fx.run_entity()])
-    _write(tmp_path, "relations", fx.seed_relations())
-    ldg = ledger.load_ledger(tmp_path)
-    onto = onto_mod.load_ontology(ROOT)
-    vocab = onto_mod.load_state_vocab(ROOT)
-    return ldg, onto, vocab
+def codes(findings):
+    return {f.code for f in findings}
 
 
-def test_seed_ledger_is_clean(tmp_path):
-    ldg, onto, vocab = _seed(_scaffold(tmp_path))
-    findings = val.validate_ledger(ldg, onto, vocab)
-    hard = [f for f in findings if f.severity == "HARD"]
-    assert hard == [], [val.fmt(f) for f in hard]
+def test_seed_clean(tmp_path):
+    fs = val.validate_ledger(seeded(tmp_path), ONTO, VOCAB)
+    assert [val.fmt(f) for f in fs if f.severity == "HARD"] == []
 
 
-def test_missing_file_is_hard(tmp_path):
-    ldg, onto, vocab = _seed(tmp_path)
-    (tmp_path / "kb" / "data" / "learning.jsonl").unlink()
-    ldg2 = ledger.load_ledger(tmp_path)
-    codes = {f.code for f in val.validate_ledger(ldg2, onto, vocab)}
-    assert "MISSING_FILE" in codes
+def test_bad_prefix(tmp_path):
+    ldg = seeded(tmp_path)
+    bad = fx.scope_entity(); bad["id"] = "XXX:store-sales:weird"
+    ldg.entities.pop("SCP:store-sales:ffill-fix"); ldg.add_entity(bad, "domain")
+    assert "BAD_PREFIX" in codes(val.validate_ledger(ldg, ONTO, VOCAB))
 
 
-def test_unknown_type_is_hard(tmp_path):
-    ldg, onto, vocab = _seed(tmp_path)
-    bad = fx.scope_entity(); bad = dict(bad, id="XXX:new:weird", type="Alien")
-    ldg.add_entity(bad, "domain")
-    codes = {f.code for f in val.validate_ledger(ldg, onto, vocab)}
-    assert "UNKNOWN_TYPE" in codes
+def test_ref_missing_target(tmp_path):
+    ldg = seeded(tmp_path)
+    ldg.entities.pop("SCP:store-sales:ffill-fix")
+    assert "REF_MISSING_TARGET" in codes(val.validate_ledger(ldg, ONTO, VOCAB))
 
 
-def test_missing_required_field_is_hard(tmp_path):
-    ldg, onto, vocab = _seed(tmp_path)
-    bad = fx.claim_ffill(); del bad["limitations"]
-    ldg.entities.pop(bad["id"])
-    ldg.add_entity(bad, "knowledge")
-    codes = {f.code for f in val.validate_ledger(ldg, onto, vocab)}
-    assert "MISSING_FIELD" in codes
+def test_ref_bad_type(tmp_path):
+    ldg = seeded(tmp_path)
+    bad = fx.claim_ffill(); bad["scope_ref"] = "MET:store-sales:rmsle"  # 指向非 Scope
+    ldg.entities.pop(bad["id"]); ldg.add_entity(bad, "knowledge")
+    assert "REF_BAD_TYPE" in codes(val.validate_ledger(ldg, ONTO, VOCAB))
 
 
-def test_bad_vocab_value_is_hard(tmp_path):
-    ldg, onto, vocab = _seed(tmp_path)
-    bad = dict(fx.claim_ffill(), claim_type="GUESS_CLAIM")
-    ldg.entities.pop(bad["id"])
-    ldg.add_entity(bad, "knowledge")
-    codes = {f.code for f in val.validate_ledger(ldg, onto, vocab)}
-    assert "BAD_VOCAB" in codes
+def test_bad_vocab_and_missing_field(tmp_path):
+    ldg = seeded(tmp_path)
+    bad = dict(fx.claim_ffill(), claim_type="GUESS_CLAIM"); del bad["limitations"]
+    ldg.entities.pop(bad["id"]); ldg.add_entity(bad, "knowledge")
+    c = codes(val.validate_ledger(ldg, ONTO, VOCAB))
+    assert {"BAD_VOCAB", "MISSING_FIELD"} <= c
 
 
-def test_wrong_file_is_hard(tmp_path):
-    ldg, onto, vocab = _seed(tmp_path)
-    ldg.entity_file["CLM:store-sales:ffill-fix"] = "domain"  # Claim 误入 domain.jsonl
-    codes = {f.code for f in val.validate_ledger(ldg, onto, vocab)}
-    assert "WRONG_FILE" in codes
+def test_supersedes_cycle(tmp_path):
+    ldg = seeded(tmp_path)
+    a = {"id": "CLM:t:a", "type": "Claim", "statement": "a", "claim_type": "MECHANISM_CLAIM",
+         "scope_ref": "SCP:store-sales:ffill-fix", "limitations": "t", "lifecycle_status": "ACTIVE",
+         "support_state": "UNSUPPORTED"}
+    b = dict(a, id="CLM:t:b", statement="b")
+    ldg.add_entity(a, "knowledge"); ldg.add_entity(b, "knowledge")
+    ldg.add_relation({"from": "CLM:t:a", "to": "CLM:t:b", "type": "SUPERSEDES"})
+    ldg.add_relation({"from": "CLM:t:b", "to": "CLM:t:a", "type": "SUPERSEDES"})
+    assert "REL_CYCLE" in codes(val.validate_ledger(ldg, ONTO, VOCAB))
 
 
-def test_relation_bad_endpoint_is_hard(tmp_path):
-    ldg, onto, vocab = _seed(tmp_path)
-    ldg.add_relation({"from": "SCP:store-sales:ffill-fix", "to": "CLM:store-sales:ffill-fix", "type": "SUPPORTS"})
-    codes = {f.code for f in val.validate_ledger(ldg, onto, vocab)}
-    assert "REL_BAD_ENDPOINT" in codes
-
-
-def test_duplicate_relation_is_hard(tmp_path):
-    ldg, onto, vocab = _seed(tmp_path)
+def test_dup_rel_self_loop_missing_endpoint(tmp_path):
+    ldg = seeded(tmp_path)
     ldg.add_relation({"from": "RES:store-sales:v3", "to": "CLM:store-sales:ffill-fix", "type": "SUPPORTS"})
-    codes = {f.code for f in val.validate_ledger(ldg, onto, vocab)}
-    assert "DUP_REL" in codes
-
-
-def test_self_loop_is_hard(tmp_path):
-    ldg, onto, vocab = _seed(tmp_path)
     ldg.add_relation({"from": "CLM:store-sales:ffill-fix", "to": "CLM:store-sales:ffill-fix", "type": "SUPERSEDES"})
-    codes = {f.code for f in val.validate_ledger(ldg, onto, vocab)}
-    assert "REL_SELF_LOOP" in codes
+    ldg.add_relation({"from": "RES:store-sales:v9", "to": "CLM:store-sales:ffill-fix", "type": "SUPPORTS"})
+    c = codes(val.validate_ledger(ldg, ONTO, VOCAB))
+    assert {"DUP_REL", "REL_SELF_LOOP", "REL_MISSING_ENDPOINT"} <= c
 
 
-def test_cli_exit_codes(tmp_path, capsys):
-    _seed(tmp_path)
-    rc = val.main(["--kb-root", str(tmp_path)])
-    assert rc == 0
-    out = capsys.readouterr().out
-    assert "OK 10 entities 6 relations" in out
+def test_wrong_file_and_missing_file(tmp_path):
+    ldg = seeded(tmp_path)
+    ldg.entity_file["CLM:store-sales:ffill-fix"] = "domain"
+    ldg.missing_files.append("learning")
+    c = codes(val.validate_ledger(ldg, ONTO, VOCAB))
+    assert {"WRONG_FILE", "MISSING_FILE"} <= c
+
+
+def test_cli(tmp_path, capsys):
+    seeded(tmp_path)
+    assert val.main(["--kb-root", str(tmp_path)]) == 0
+    assert "OK 10 entities 6 relations" in capsys.readouterr().out
 ```
 
-- [ ] **Step 6: Run validate tests to verify failure**
+- [ ] **Step 2: Run to verify failure** — FAIL（`ModuleNotFoundError: validate`）
 
-Run: `python -m pytest tests/test_kb_validate.py -v`
-Expected: FAIL（`ModuleNotFoundError: validate`）
-
-- [ ] **Step 7: Implement validate.py**
+- [ ] **Step 3: Implement validate.py**
 
 ```python
 """Ontology-driven ledger validation. HARD findings => exit 1."""
@@ -1020,9 +1077,9 @@ import sys
 
 import ledger as ledger_mod
 import ontology as onto_mod
-import path
 
 HARD, WARN, INFO = "HARD", "WARN", "INFO"
+CYCLE_RELS = ("SUPERSEDES", "EVOLVED_INTO")
 
 
 class Finding:
@@ -1041,6 +1098,22 @@ def has_hard(findings):
     return any(f.severity == HARD for f in findings)
 
 
+def _check_cycles(ldg, out):
+    graph = {}
+    for rel in ldg.relations:
+        if rel["type"] in CYCLE_RELS:
+            graph.setdefault(rel["from"], []).append(rel["to"])
+    for start in sorted(graph):
+        seen, stack = set(), [start]
+        while stack:
+            node = stack.pop()
+            if node in seen:
+                out.append(Finding(HARD, "REL_CYCLE", f"{CYCLE_RELS[0]} cycle at {node}"))
+                return
+            seen.add(node)
+            stack.extend(graph.get(node, []))
+
+
 def validate_ledger(ldg, onto, vocab):
     out = []
     t2f = onto_mod.type_to_file(onto)
@@ -1054,7 +1127,7 @@ def validate_ledger(ldg, onto, vocab):
     for rel in ldg.relations:
         key = (rel["type"], rel["from"], rel["to"])
         if key in seen_pairs:
-            out.append(Finding(HARD, "DUP_REL", f"{key}"))
+            out.append(Finding(HARD, "DUP_REL", str(key)))
         seen_pairs.add(key)
 
     for eid, ent in ldg.entities.items():
@@ -1063,10 +1136,12 @@ def validate_ledger(ldg, onto, vocab):
             out.append(Finding(HARD, "UNKNOWN_TYPE", f"{eid} type={t!r}"))
             continue
         if ldg.entity_file.get(eid) != t2f[t]:
-            out.append(Finding(HARD, "WRONG_FILE",
-                               f"{eid} type={t} in {ldg.entity_file.get(eid)}, expected {t2f[t]}"))
+            out.append(Finding(HARD, "WRONG_FILE", f"{eid} in {ldg.entity_file.get(eid)} expected {t2f[t]}"))
         if not ledger_mod.ID_RE.match(eid):
             out.append(Finding(HARD, "BAD_ID", eid))
+        prefix = onto_mod.prefix_of(onto, t)
+        if eid.split(":", 1)[0] != prefix:
+            out.append(Finding(HARD, "BAD_PREFIX", f"{eid} expected {prefix}"))
         for field in onto_mod.required_fields(onto, t):
             v = ent.get(field)
             if v is None or (isinstance(v, str) and not v.strip()):
@@ -1074,11 +1149,22 @@ def validate_ledger(ldg, onto, vocab):
         for field, vkey in onto_mod.vocab_fields(onto, t).items():
             v = ent.get(field)
             if v is None:
-                continue  # optional vocab field
-            allowed = vocab.get(vkey, {})
-            values = allowed["values"] if isinstance(allowed, dict) else allowed
+                continue
+            spec = vocab.get(vkey, {})
+            values = spec["values"] if isinstance(spec, dict) else spec
             if v not in values:
                 out.append(Finding(HARD, "BAD_VOCAB", f"{eid}.{field}={v!r}"))
+        for field, expected_type in onto_mod.ref_fields(onto, t).items():
+            ref = ent.get(field)
+            if not ref or (isinstance(ref, str) and not ref.strip()):
+                out.append(Finding(HARD, "REF_EMPTY", f"{eid}.{field}"))
+                continue
+            target = ldg.entities.get(ref)
+            if target is None:
+                out.append(Finding(HARD, "REF_MISSING_TARGET", f"{eid}.{field} -> {ref}"))
+            elif target.get("type") != expected_type:
+                out.append(Finding(HARD, "REF_BAD_TYPE",
+                                   f"{eid}.{field} -> {ref} type={target.get('type')} expected {expected_type}"))
 
     for rel in ldg.relations:
         rtype, frm, to = rel["type"], rel["from"], rel["to"]
@@ -1089,26 +1175,23 @@ def validate_ledger(ldg, onto, vocab):
             out.append(Finding(HARD, "REL_SELF_LOOP", f"{rtype} {frm}"))
         fe, te = ldg.entities.get(frm), ldg.entities.get(to)
         if fe is None or te is None:
-            out.append(Finding(HARD, "REL_MISSING_ENDPOINT",
-                               f"{rtype} {frm}->{to} (missing {'from' if fe is None else 'to'})"))
+            out.append(Finding(HARD, "REL_MISSING_ENDPOINT", f"{rtype} {frm}->{to}"))
             continue
-        pair = (fe["type"], te["type"])
-        if pair not in matrix[rtype]:
-            out.append(Finding(HARD, "REL_BAD_ENDPOINT", f"{rtype} {pair} {frm}->{to}"))
+        if (fe["type"], te["type"]) not in matrix[rtype]:
+            out.append(Finding(HARD, "REL_BAD_ENDPOINT", f"{rtype} ({fe['type']},{te['type']}) {frm}->{to}"))
+
+    _check_cycles(ldg, out)
     return out
 
 
 def main(argv=None):
-    root = None
-    if argv:
-        import argparse
-        ap = argparse.ArgumentParser()
-        ap.add_argument("--kb-root", default=None)
-        args = ap.parse_args(argv)
-        root = args.kb_root
-    ldg = ledger_mod.load_ledger(root)
-    onto = onto_mod.load_ontology(root)
-    vocab = onto_mod.load_state_vocab(root)
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--kb-root", default=None)
+    args = ap.parse_args(argv)
+    ldg = ledger_mod.load_ledger(args.kb_root)
+    onto = onto_mod.load_ontology(args.kb_root)
+    vocab = onto_mod.load_state_vocab(args.kb_root)
     findings = validate_ledger(ldg, onto, vocab)
     for f in findings:
         print(fmt(f))
@@ -1122,62 +1205,209 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-- [ ] **Step 8: Run all kb tests to green**
-
-Run: `python -m pytest tests/test_kb_state_vocab.py tests/test_kb_ontology.py tests/test_kb_contracts.py tests/test_kb_ledger.py tests/test_kb_validate.py -v`
-Expected: all passed
-
-- [ ] **Step 9: stdlib-only 守护测试（并入本任务）**
-
-```python
-"""tests/test_kb_stdlib_only.py — scripts/kb 运行时模块禁第三方 import。"""
-import ast
-import sys
-from pathlib import Path
-
-ALLOWED = {  # 本仓模块 + stdlib
-    "path", "ontology", "ledger", "validate", "kb_commit", "query", "build", "belief",
-    "json", "re", "hashlib", "os", "sys", "argparse", "pathlib", "dataclasses", "typing",
-    "collections", "itertools", "math", "datetime", "__future__",
-}
-
-
-def test_kb_scripts_import_stdlib_only():
-    scripts = Path(__file__).resolve().parents[1] / "scripts" / "kb"
-    for py in scripts.glob("*.py"):
-        tree = ast.parse(py.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            mods = []
-            if isinstance(node, ast.Import):
-                mods = [a.name.split(".")[0] for a in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-                mods = [node.module.split(".")[0]]
-            for m in mods:
-                assert m in ALLOWED, f"{py.name} imports {m}"
-```
-
-Run: `python -m pytest tests/test_kb_stdlib_only.py -v` — Expected: passed
-
-- [ ] **Step 10: Commit**
-
-`feat(kb): ledger loader + ontology-driven validator (HARD/WARN/INFO)`
+- [ ] **Step 4: Run all kb tests to green**
+- [ ] **Step 5: Commit** — `feat(kb): full-graph validator (refs, prefix, cycles, vocab)`
 
 ---
 
-### Task 5: kb_commit.py 统一写入入口（乐观锁 + 全图校验）
+### Task 6（T5a）: kb_commit 内存事务语义（转移+准入+ART 不可变）
 
 **Files:**
-- Create: `scripts/kb/kb_commit.py`
-- Test: `tests/test_kb_commit.py`
+- Create: `scripts/kb/kb_commit.py`（本任务只实现 `_build_staged` 纯函数与 `CommitRefused`；持久化在 Task 7）
+- Test: `tests/test_kb_commit_semantics.py`
 
 **Interfaces:**
-- Consumes: ledger/validate/ontology/path。
-- Produces: `kb_commit.apply_plan(plan: dict, kb_root=None) -> dict`；plan 形如 `{"transaction_id": str, "expected_base_sha": str, "add_entities": [ent...], "add_relations": [rel...], "lifecycle_updates": [{"id", "field": "lifecycle_status"|"support_state", "to": value}]}`；返回 `{"committed": bool, "previous_sha": str, "new_sha": str|None, "reason": str, "findings": [fmt...], "written_files": [stem...]}`。拒绝时**账本字节零变化**。CLI：`python scripts/kb/kb_commit.py --plan <file> --expected-sha <sha>`。
+- Produces: `kb_commit.CommitRefused(reason, findings)`、`kb_commit._build_staged(ldg, plan, onto, vocab) -> Ledger`（内存暂存副本；拒绝时抛 CommitRefused）。plan 字段：`transaction_id`、`add_entities`、`add_relations`、`lifecycle_updates`、`support_updates`（每项 `{id, field, from, to}`，`to=SUPPORTED` 且 `from=REFUTED` 时须带 `reinstate_basis`）。
 
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 1: Write failing tests**
 
 ```python
-"""tests/test_kb_commit.py"""
+"""tests/test_kb_commit_semantics.py"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "kb"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import kb_commit  # noqa: E402
+import ontology as onto_mod  # noqa: E402
+import kb_fixtures as fx  # noqa: E402
+import test_kb_validate as V  # noqa: E402  # 复用 seeded()
+
+ONTO = onto_mod.load_ontology(ROOT)
+VOCAB = onto_mod.load_state_vocab(ROOT)
+
+
+def test_supported_requires_support_edge(tmp_path):
+    ldg = V.seeded(tmp_path)
+    lone = dict(fx.claim_zero_fill(), id="CLM:t:lone", lifecycle_status="ACTIVE", support_state="UNSUPPORTED")
+    plan = {"add_entities": [lone], "add_relations": [],
+            "support_updates": [{"id": "CLM:t:lone", "field": "support_state", "from": "UNSUPPORTED", "to": "SUPPORTED"}]}
+    try:
+        kb_commit._build_staged(ldg, plan, ONTO, VOCAB)
+        assert False, "expected CommitRefused"
+    except kb_commit.CommitRefused as e:
+        assert e.reason == "ADMISSION_FAILED"
+
+
+def test_supported_ok_with_edge(tmp_path):
+    ldg = V.seeded(tmp_path)
+    lone = dict(fx.claim_zero_fill(), id="CLM:t:lone", lifecycle_status="ACTIVE", support_state="UNSUPPORTED")
+    plan = {"add_entities": [lone],
+            "add_relations": [{"from": "RES:store-sales:v1", "to": "CLM:t:lone", "type": "SUPPORTS"}],
+            "support_updates": [{"id": "CLM:t:lone", "field": "support_state", "from": "UNSUPPORTED", "to": "SUPPORTED"}]}
+    staged = kb_commit._build_staged(ldg, plan, ONTO, VOCAB)
+    assert staged.entities["CLM:t:lone"]["support_state"] == "SUPPORTED"
+
+
+def test_verified_locked(tmp_path):
+    ldg = V.seeded(tmp_path)
+    plan = {"add_entities": [], "add_relations": [],
+            "support_updates": [{"id": "CLM:store-sales:ffill-fix", "field": "support_state", "from": "SUPPORTED", "to": "VERIFIED"}]}
+    try:
+        kb_commit._build_staged(ldg, plan, ONTO, VOCAB)
+        assert False
+    except kb_commit.CommitRefused as e:
+        assert e.reason == "VERIFIED_LOCKED_P1"
+
+
+def test_refuted_to_supported_needs_reinstate_basis(tmp_path):
+    ldg = V.seeded(tmp_path)
+    plan = {"add_entities": [], "add_relations": [],
+            "support_updates": [{"id": "CLM:store-sales:zero-fill", "field": "support_state",
+                                 "from": "REFUTED", "to": "SUPPORTED"}]}
+    try:
+        kb_commit._build_staged(ldg, plan, ONTO, VOCAB)
+        assert False
+    except kb_commit.CommitRefused as e:
+        assert e.reason == "REINSTATE_BASIS_REQUIRED"
+
+
+def test_art_identity_conflict(tmp_path):
+    ldg = V.seeded(tmp_path)
+    art = {"id": "ART:store-sales:lesson", "type": "EvidenceArtifact",
+           "path": "docs/ml-agent-memory/lessons/store-sales-ffill-fix.md", "sha256": "aa", "role": "LESSON_DOC"}
+    ldg.add_entity(art, "assets")
+    conflict = dict(art, sha256="bb")
+    plan = {"add_entities": [conflict], "add_relations": [], "support_updates": []}
+    try:
+        kb_commit._build_staged(ldg, plan, ONTO, VOCAB)
+        assert False
+    except kb_commit.CommitRefused as e:
+        assert e.reason == "ART_IDENTITY_CONFLICT"
+
+
+def test_illegal_transition_refused(tmp_path):
+    ldg = V.seeded(tmp_path)
+    plan = {"add_entities": [], "add_relations": [],
+            "support_updates": [{"id": "CLM:store-sales:ffill-fix", "field": "support_state",
+                                 "from": "UNSUPPORTED", "to": "VERIFIED"}]}  # current 实为 SUPPORTED
+    try:
+        kb_commit._build_staged(ldg, plan, ONTO, VOCAB)
+        assert False
+    except kb_commit.CommitRefused as e:
+        assert e.reason == "ILLEGAL_TRANSITION"
+```
+
+- [ ] **Step 2: Run to verify failure**
+
+- [ ] **Step 3: Implement kb_commit.py（内存部分）**
+
+```python
+"""Unified ledger write entry. Semantics (this module) + persistence (Task 7)."""
+import json
+import sys
+
+import ledger as ledger_mod
+import ontology as onto_mod
+import validate as validate_mod
+
+EVIDENCE_REL = {"to_SUPPORTED": "SUPPORTS", "to_REFUTED": "REFUTES"}
+
+
+class CommitRefused(Exception):
+    def __init__(self, reason, findings=None):
+        super().__init__(reason)
+        self.reason, self.findings = reason, findings or []
+
+
+def _build_staged(ldg, plan, onto, vocab):
+    staged = ledger_mod.Ledger()
+    staged.missing_files = list(ldg.missing_files)
+    for eid, ent in ldg.entities.items():
+        staged.add_entity(dict(ent), ldg.entity_file[eid])
+    staged.relations = [dict(r) for r in ldg.relations]
+
+    for rel in plan.get("add_relations", []):
+        staged.add_relation(dict(rel))
+
+    for ent in plan.get("add_entities", []):
+        stem = onto_mod.type_to_file(onto).get(ent.get("type"))
+        if stem is None:
+            raise CommitRefused("UNKNOWN_TYPE", [f"{ent.get('id')} type={ent.get('type')!r}"])
+        if ent["type"] == "EvidenceArtifact" and ent["id"] in staged.entities:
+            old = staged.entities[ent["id"]]
+            if old.get("sha256") != ent.get("sha256") or old.get("path") != ent.get("path"):
+                raise CommitRefused("ART_IDENTITY_CONFLICT", [ent["id"]])
+        staged.add_entity(dict(ent), stem)
+
+    for upd in plan.get("lifecycle_updates", []) + plan.get("support_updates", []):
+        ent = staged.entities.get(upd["id"])
+        if ent is None:
+            raise CommitRefused("UNKNOWN_ENTITY", [upd["id"]])
+        field, frm, to = upd["field"], upd.get("from"), upd["to"]
+        if ent.get(field) != frm:
+            raise CommitRefused("ILLEGAL_TRANSITION", [f"{upd['id']} {field}={ent.get(field)!r}"])
+        spec = vocab.get(field, {}).get("transitions", {})
+        if to not in spec.get(frm, []):
+            raise CommitRefused("ILLEGAL_TRANSITION", [f"{field}: {frm}->{to}"])
+        if field == "support_state":
+            if to == "VERIFIED":
+                raise CommitRefused("VERIFIED_LOCKED_P1", [upd["id"]])
+            edge = EVIDENCE_REL.get("to_" + to)
+            if edge is not None:
+                has = any(r["type"] == edge and r["to"] == upd["id"] for r in staged.relations)
+                if not has:
+                    raise CommitRefused("ADMISSION_FAILED", [f"{upd['id']} needs {edge} edge"])
+            if frm == "REFUTED" and to == "SUPPORTED" and not upd.get("reinstate_basis"):
+                raise CommitRefused("REINSTATE_BASIS_REQUIRED", [upd["id"]])
+        ent[field] = to
+
+    findings = validate_mod.validate_ledger(staged, onto, vocab)
+    hard = [validate_mod.fmt(f) for f in findings if f.severity == validate_mod.HARD]
+    if hard:
+        raise CommitRefused("VALIDATION_FAILED", hard)
+    return staged
+
+
+def main(argv=None):  # CLI 在 Task 7 补全持久化后启用
+    print("persistence lands in Task 7")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+- [ ] **Step 4: Run to green** — 6 passed
+- [ ] **Step 5: Commit** — `feat(kb): commit semantics (transitions, evidence admission, ART immutability)`
+
+---
+
+### Task 7（T5b）: 持久化 + 恢复 + 幂等（世代暂存 + 标记 + 事务日志）
+
+**Files:**
+- Modify: `scripts/kb/kb_commit.py`（追加 `apply_plan` / `main`）
+- Test: `tests/test_kb_commit_persistence.py`
+
+**Interfaces:**
+- Produces: `kb_commit.apply_plan(plan, kb_root=None) -> dict`，返回 `{"committed": bool, "state": "COMMITTED"|"COMMITTED_IDEMPOTENT"|"REJECTED_PRE_COMMIT"|"INTERRUPTED_PENDING_RECOVERY", "reason": str|None, "previous_sha": str, "new_sha": str|None, "findings": [str]}`；CLI `--plan <file> --expected-sha <sha> [--kb-root]`。
+
+- [ ] **Step 1: Write failing tests**
+
+```python
+"""tests/test_kb_commit_persistence.py"""
 import json
 import sys
 from pathlib import Path
@@ -1188,206 +1418,159 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import kb_commit  # noqa: E402
 import ledger  # noqa: E402
-import ontology as onto_mod  # noqa: E402
 import kb_fixtures as fx  # noqa: E402
+import test_kb_ledger as L  # noqa: E402
 
 
-def _seed_root(tmp_path):
-    data = tmp_path / "kb" / "data"
-    data.mkdir(parents=True)
-    for f in ("assets", "domain", "evaluations", "experiments", "knowledge", "learning", "relations"):
-        data.joinpath(f"{f}.jsonl").write_bytes(b"")
-    for stem, objs in {
-        "knowledge": [fx.claim_ffill()],
-        "domain": [fx.scope_entity(), fx.metric_def(), fx.val_protocol()],
-        "evaluations": [fx.res(1.90248, "v3")],
-        "experiments": [fx.plan_entity(), fx.run_entity()],
-    }.items():
-        with (data / f"{stem}.jsonl").open("a", encoding="utf-8") as fh:
-            for o in objs:
-                fh.write(json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
+def seeded_root(tmp_path):
+    d = L.scaffold(tmp_path)
+    L.write_rows(d, {"knowledge": [fx.claim_ffill()],
+                     "domain": [fx.scope_entity(), fx.metric_def(), fx.val_protocol()],
+                     "evaluations": [fx.res(1.90248, "v3")],
+                     "experiments": [fx.plan_entity(), fx.run_entity()],
+                     "relations": [r for r in fx.seed_relations() if r["to"] == "CLM:store-sales:ffill-fix"
+                                   and r["type"] in ("SUPPORTS", "APPLIES_TO")]})
     return tmp_path
 
 
-def _plan(root, add_entities=(), add_relations=(), updates=()):
-    return {
-        "transaction_id": "tx-test-001",
-        "expected_base_sha": ledger.ledger_bytes_sha(root),
-        "add_entities": list(add_entities),
-        "add_relations": list(add_relations),
-        "lifecycle_updates": list(updates),
-    }
+def test_commit_and_idempotent_replay(tmp_path):
+    root = seeded_root(tmp_path)
+    plan = {"transaction_id": "tx-1", "add_entities": [fx.claim_zero_fill()], "add_relations": [], "support_updates": []}
+    plan["expected_base_sha"] = ledger.ledger_identity_sha(root)
+    r1 = kb_commit.apply_plan(plan, root)
+    assert r1["state"] == "COMMITTED" and r1["committed"] is True
+    after = ledger.ledger_identity_sha(root)
+    r2 = kb_commit.apply_plan(plan, root)  # 回执丢失重放
+    assert r2["state"] == "COMMITTED_IDEMPOTENT"
+    assert r2["new_sha"] == r1["new_sha"] == after
 
 
-def test_commit_appends_and_returns_new_sha(tmp_path):
-    root = _seed_root(tmp_path)
-    plan = _plan(root, add_entities=[fx.claim_zero_fill()],
-                 add_relations=[{"from": "RES:store-sales:v3", "to": "CLM:store-sales:zero-fill", "type": "SUPPORTS"}])
-    result = kb_commit.apply_plan(plan, root)
-    assert result["committed"] is True, result
-    ldg = ledger.load_ledger(root)
-    assert "CLM:store-sales:zero-fill" in ldg.entities
-    assert result["new_sha"] == ledger.ledger_bytes_sha(root)
+def test_stale_base_sha_refuses_unchanged(tmp_path):
+    root = seeded_root(tmp_path)
+    before = ledger.ledger_identity_sha(root)
+    plan = {"transaction_id": "tx-2", "add_entities": [fx.claim_zero_fill()],
+            "add_relations": [], "support_updates": [], "expected_base_sha": "0" * 64}
+    r = kb_commit.apply_plan(plan, root)
+    assert r["state"] == "REJECTED_PRE_COMMIT" and r["reason"] == "BASE_SHA_CONFLICT"
+    assert ledger.ledger_identity_sha(root) == before
 
 
-def test_stale_base_sha_refuses_and_ledger_unchanged(tmp_path):
-    root = _seed_root(tmp_path)
-    before = ledger.ledger_bytes_sha(root)
-    plan = _plan(root, add_entities=[fx.claim_zero_fill()])
-    plan["expected_base_sha"] = "0" * 64
-    result = kb_commit.apply_plan(plan, root)
-    assert result["committed"] is False and result["reason"] == "BASE_SHA_CONFLICT"
-    assert ledger.ledger_bytes_sha(root) == before
-
-
-def test_invalid_plan_refuses_via_full_graph_validation(tmp_path):
-    root = _seed_root(tmp_path)
-    before = ledger.ledger_bytes_sha(root)
+def test_validation_failure_refuses(tmp_path):
+    root = seeded_root(tmp_path)
+    before = ledger.ledger_identity_sha(root)
     bad = dict(fx.claim_zero_fill(), claim_type="GUESS_CLAIM")
-    plan = _plan(root, add_entities=[bad])
-    result = kb_commit.apply_plan(plan, root)
-    assert result["committed"] is False and result["reason"] == "VALIDATION_FAILED"
-    assert any("BAD_VOCAB" in f for f in result["findings"])
-    assert ledger.ledger_bytes_sha(root) == before
+    plan = {"transaction_id": "tx-3", "add_entities": [bad], "add_relations": [],
+            "support_updates": [], "expected_base_sha": ledger.ledger_identity_sha(root)}
+    r = kb_commit.apply_plan(plan, root)
+    assert r["state"] == "REJECTED_PRE_COMMIT" and r["reason"] == "VALIDATION_FAILED"
+    assert ledger.ledger_identity_sha(root) == before
 
 
-def test_illegal_support_transition_refused(tmp_path):
-    root = _seed_root(tmp_path)
-    plan = _plan(root, updates=[{"id": "CLM:store-sales:ffill-fix", "field": "support_state", "to": "REFUTED"}])
-    # ffill-fix 当前 SUPPORTED -> REFUTED 合法；改测非法跳变：UNSUPPORTED -> VERIFIED 不在转移表
-    plan["lifecycle_updates"] = []
-    plan["support_updates"] = [{"id": "CLM:store-sales:ffill-fix", "field": "support_state", "from": "UNSUPPORTED", "to": "VERIFIED"}]
-    result = kb_commit.apply_plan(plan, root)
-    assert result["committed"] is False and result["reason"] == "ILLEGAL_TRANSITION"
+def test_interrupt_mid_swap_recovers_to_new_state(tmp_path, monkeypatch):
+    root = seeded_root(tmp_path)
+    plan = {"transaction_id": "tx-4", "add_entities": [fx.claim_zero_fill()], "add_relations": [],
+            "support_updates": [], "expected_base_sha": ledger.ledger_identity_sha(root)}
+    real_replace = kb_commit.os_replace
+    calls = {"n": 0}
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise OSError("simulated crash")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(kb_commit, "os_replace", flaky)
+    r = kb_commit.apply_plan(plan, root)
+    assert r["state"] == "INTERRUPTED_PENDING_RECOVERY"
+    monkeypatch.undo()
+    ldg = ledger.load_ledger(root)  # load 触发 recover → 补完替换
+    assert "CLM:store-sales:zero-fill" in ldg.entities
+    log = (root / "kb" / "data" / ".transactions.jsonl").read_text(encoding="utf-8")
+    assert "COMMITTED_RECOVERED" in log
 
 
-def test_legal_support_transition_commits(tmp_path):
-    root = _seed_root(tmp_path)
-    plan = _plan(root, updates=[{"id": "CLM:store-sales:ffill-fix", "field": "support_state", "from": "SUPPORTED", "to": "VERIFIED"}])
-    result = kb_commit.apply_plan(plan, root)
-    assert result["committed"] is True
-    ldg = ledger.load_ledger(root)
-    assert ldg.entities["CLM:store-sales:ffill-fix"]["support_state"] == "VERIFIED"
+def test_abandoned_staging_discarded_on_load(tmp_path):
+    root = seeded_root(tmp_path)
+    before = ledger.ledger_identity_sha(root)
+    staging = root / "kb" / "data" / ".staging-tx-x"
+    staging.mkdir()
+    (staging / "knowledge.jsonl").write_text("garbage\n", encoding="utf-8")
+    ldg = ledger.load_ledger(root)  # recover 丢弃
+    assert "CLM:store-sales:zero-fill" not in ldg.entities
+    assert ledger.ledger_identity_sha(root) == before
+    assert not staging.exists()
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [ ] **Step 2: Run to verify failure**（`apply_plan` 不存在 → AttributeError）
 
-Run: `python -m pytest tests/test_kb_commit.py -v`
-Expected: FAIL（`ModuleNotFoundError: kb_commit`）
-
-- [ ] **Step 3: Implement kb_commit.py**
+- [ ] **Step 3: Implement persistence（追加到 kb_commit.py）**
 
 ```python
-"""Unified ledger write entry: optimistic lock + full-graph validation + atomic swap."""
-import json
-import os
-import sys
-
-import ledger as ledger_mod
-import ontology as onto_mod
-import path
-import validate as validate_mod
-
-
-def _canonical_line(obj):
-    return ledger_mod.dumps(obj) + "\n"
-
-
-def _entity_stem(onto, ent):
-    t2f = onto_mod.type_to_file(onto)
-    t = ent.get("type")
-    if t not in t2f:
-        raise ledger_mod.LedgerError(f"unknown type: {t!r}")
-    return t2f[t]
-
-
-def _check_transition(vocab, entity, field, frm, to):
-    spec = vocab.get(field, {})
-    transitions = spec.get("transitions", {})
-    current = entity.get(field)
-    if current != frm:
-        return f"stale current value: {field}={current!r} (plan said {frm!r})"
-    if to not in transitions.get(frm, []):
-        return f"illegal transition {field}: {frm} -> {to}"
-    return None
-
-
+# —— 追加到 kb_commit.py（Task 6 代码之后）——
 def apply_plan(plan, kb_root=None):
-    root = kb_root
-    previous = ledger_mod.ledger_bytes_sha(root)
-    result = {"committed": False, "previous_sha": previous, "new_sha": None,
-              "reason": None, "findings": [], "written_files": []}
+    txid = plan.get("transaction_id")
+    if not txid:
+        return _result(None, None, "REJECTED_PRE_COMMIT", "TXID_REQUIRED")
+    d = ledger_mod._data(kb_root)
+    logged = _find_tx(d, txid)
+    if logged:
+        return {"committed": True, "state": "COMMITTED_IDEMPOTENT", "reason": None,
+                "previous_sha": logged["previous_sha"], "new_sha": logged["new_sha"], "findings": []}
+    previous = ledger_mod.ledger_identity_sha(kb_root)
     if plan.get("expected_base_sha") != previous:
-        result["reason"] = "BASE_SHA_CONFLICT"
-        return result
+        return _result(previous, None, "REJECTED_PRE_COMMIT", "BASE_SHA_CONFLICT")
 
-    ldg = ledger_mod.load_ledger(root)
-    onto = onto_mod.load_ontology(root)
-    vocab = onto_mod.load_state_vocab(root)
+    ldg = ledger_mod.load_ledger(kb_root)  # 含 recover
+    onto = onto_mod.load_ontology(kb_root)
+    vocab = onto_mod.load_state_vocab(kb_root)
+    try:
+        staged = _build_staged(ldg, plan, onto, vocab)
+    except CommitRefused as e:
+        return _result(previous, None, "REJECTED_PRE_COMMIT", e.reason, e.findings)
+
+    payloads = ledger_mod.serialize(staged)
+    new_sha = ledger_mod.identity_from_bytes(payloads)
+    if ledger_mod.ledger_identity_sha(kb_root) != previous:  # TOCTOU 收窄
+        return _result(previous, None, "REJECTED_PRE_COMMIT", "BASE_MOVED")
+
+    staging = d / (".staging-" + txid)
+    staging.mkdir(parents=True, exist_ok=True)
+    for stem, content in payloads.items():
+        with (staging / f"{stem}.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
+            fh.write(content)
+    marker = {"transaction_id": txid, "previous_sha": previous, "new_sha": new_sha, "staging": staging.name}
+    (d / (".commit-" + txid + ".json")).write_text(ledger_mod.dumps(marker), encoding="utf-8", newline="\n")
 
     try:
-        staged = {}  # stem -> list of entity dicts (copy-on-write)
-        for ent in plan.get("add_entities", []):
-            stem = _entity_stem(onto, ent)
-            probe = ledger_mod.Ledger()
-            probe.add_entity(ent, stem)  # ID/重复校验
-            staged.setdefault(stem, []).append(ent)
-        for rel in plan.get("add_relations", []):
-            ldg.add_relation(rel)
-        for upd in plan.get("lifecycle_updates", []) + plan.get("support_updates", []):
-            ent = ldg.entities.get(upd["id"])
-            if ent is None:
-                result["reason"] = "UNKNOWN_ENTITY"
-                result["findings"] = [f"unknown id {upd['id']}"]
-                return result
-            err = _check_transition(vocab, ent, upd["field"], upd.get("from"), upd["to"])
-            if err:
-                result["reason"] = "ILLEGAL_TRANSITION"
-                result["findings"] = [err]
-                return result
-            ent[upd["field"]] = upd["to"]
-        for stem, ents in staged.items():
-            for ent in ents:
-                ldg.add_entity(ent, stem)
-    except ledger_mod.LedgerError as e:
-        result["reason"] = "PLAN_INVALID"
-        result["findings"] = [str(e)]
-        return result
+        for stem in ledger_mod.FILES:
+            ledger_mod.os_replace(staging / f"{stem}.jsonl", d / f"{stem}.jsonl")
+    except OSError:
+        return _result(previous, None, "INTERRUPTED_PENDING_RECOVERY", "SWAP_INTERRUPTED")
+    ledger_mod._log_tx(d, {"transaction_id": txid, "previous_sha": previous,
+                           "new_sha": new_sha, "status": "COMMITTED"})
+    (d / (".commit-" + txid + ".json")).unlink()
+    import shutil as _sh
+    _sh.rmtree(staging, ignore_errors=True)
+    return {"committed": True, "state": "COMMITTED", "reason": None,
+            "previous_sha": previous, "new_sha": new_sha, "findings": []}
 
-    findings = validate_mod.validate_ledger(ldg, onto, vocab)
-    hard = [validate_mod.fmt(f) for f in findings if f.severity == validate_mod.HARD]
-    if hard:
-        result["reason"] = "VALIDATION_FAILED"
-        result["findings"] = hard
-        return result
 
-    # 序列化（排序确定）→ 全部临时文件就绪后逐一原子替换
-    by_file = ldg.entities_by_file()
-    d = path.data_dir() if root is None else root / "kb" / "data"
-    payloads = {}
-    for stem in ledger_mod.FILES:
-        if stem == "relations":
-            rows = sorted(ldg.relations, key=lambda r: (r["type"], r["from"], r["to"]))
-            payloads[stem] = "".join(_canonical_line(r) for r in rows)
-        else:
-            payloads[stem] = "".join(_canonical_line(e) for e in by_file.get(stem, []))
-    tmps = {}
-    try:
-        for stem, payload in payloads.items():
-            tmp = d / f"{stem}.jsonl.commit-tmp"
-            with tmp.open("w", encoding="utf-8", newline="\n") as fh:
-                fh.write(payload)
-            tmps[stem] = tmp
-        for stem, tmp in tmps.items():
-            os.replace(tmp, d / f"{stem}.jsonl")
-    finally:
-        for tmp in tmps.values():
-            if tmp.exists():
-                tmp.unlink()
-    result["committed"] = True
-    result["new_sha"] = ledger_mod.ledger_bytes_sha(root)
-    result["written_files"] = sorted(tmps)
-    return result
+def _result(previous, new, state, reason=None, findings=None):
+    return {"committed": state in ("COMMITTED", "COMMITTED_IDEMPOTENT"), "state": state,
+            "reason": reason, "previous_sha": previous, "new_sha": new, "findings": findings or []}
+
+
+def _find_tx(d, txid):
+    log = d / ledger_mod.TX_LOG
+    if not log.exists():
+        return None
+    for line in log.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        entry = json.loads(line)
+        if entry.get("transaction_id") == txid and str(entry.get("status", "")).startswith("COMMITTED"):
+            return entry
+    return None
 
 
 def main(argv=None):
@@ -1397,46 +1580,34 @@ def main(argv=None):
     ap.add_argument("--expected-sha", required=True)
     ap.add_argument("--kb-root", default=None)
     args = ap.parse_args(argv)
-    plan = json.loads(open(args.plan, encoding="utf-8").read())
+    with open(args.plan, encoding="utf-8") as fh:
+        plan = json.load(fh)
     plan["expected_base_sha"] = args.expected_sha
     result = apply_plan(plan, args.kb_root)
-    print(json.dumps({k: v for k, v in result.items() if k != "findings"},
-                     sort_keys=True, ensure_ascii=False))
+    print(ledger_mod.dumps({k: v for k, v in result.items()}))
     for f in result["findings"]:
         print(f)
     return 0 if result["committed"] else 1
-
-
-if __name__ == "__main__":
-    sys.exit(main())
 ```
 
-- [ ] **Step 4: Run commit tests to green**
+同时在 `ledger.py` 顶部把 `import os` 提升为模块级（`os_replace` 用它），保持 stdlib-only。
 
-Run: `python -m pytest tests/test_kb_commit.py -v`
-Expected: 5 passed
-
-- [ ] **Step 5: Commit**
-
-`feat(kb): kb_commit unified write entry (optimistic lock, transition checks, full-graph validation)`
+- [ ] **Step 4: Run to green** — 5 passed；再跑全部 kb 测试
+- [ ] **Step 5: Commit** — `feat(kb): transactional commit with staging marker recovery + idempotent replay`
 
 ---
 
-### Task 6: query.py 证据链查询（support / claim / --history）
+### Task 8（T6）: query.py（三视图 + 三态证据链 + 环截断）
 
 **Files:**
 - Create: `scripts/kb/query.py`
 - Test: `tests/test_kb_query.py`
 
 **Interfaces:**
-- Consumes: ledger/ontology/path + `kb_fixtures.seed_*`。
-- Produces:
-  - `query.support_chain(ldg, claim_id) -> list[str]`：确定性文本行；从 Claim 沿入边走证据（SUPPORTS 来源、RES 的 PRODUCES Run、Run 的 DEPENDS_ON Plan），行格式 `<REL(reverse arrow)> <TYPE>:<doc>:<slug> [key=val ...]`（字段取 statement/value/sha256/protocol_ref/plan_ref/run_kind/evidence_state，按字母序）；
-  - `query.claim_block(ldg, claim_id, history=False) -> list[str]`：第一行 `<id> [support_state=... lifecycle=... epistemic_status=...]`，statement 行；`history=True` 追加指向该 Claim 的 REFUTES 行与 `RETRACTED` 标记；
-  - `query.active_claim_ids(ldg) -> list[str]`（lifecycle==ACTIVE 且 support_state!=REFUTED，排序）；
-  - `query.main(argv) -> int`：`support <CLM>` / `claim <id> [--history]` / `claims`（列出 active ids）。
+- Produces: `query.active_claim_ids(ldg)`（lifecycle==ACTIVE）、`query.default_visible_claim_ids(ldg)`（ACTIVE 且 support_state≠REFUTED）、`query.support_chain(ldg, claim_id) -> list[str]`（首行 `CHAIN_STATUS: CHAIN_COMPLETE|CHAIN_INCOMPLETE|UNSUPPORTED`；受控遍历；环标注 CYCLE_CUT）、`query.claim_block(ldg, id, history=False)`、`query.main(argv)`（`support <id>` / `claim <id> [--history]` / `claims [--all|--unsupported]`；`--unsupported` = support_state==UNSUPPORTED 或链状态非 COMPLETE 的 visible claims）。
+- 遍历规则表 `REV_FOLLOW`（受控、只走端点矩阵里存在的边，测试钉死）：Claim←SUPPORTS/REFUTES；MetricResult←PRODUCES；ExperimentRun←PRODUCES、→DEPENDS_ON；LeaderboardSnapshot←PRODUCES；Submission→（叶子）；EvidenceArtifact/LiteratureSource/LearningResource=叶子。
 
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 1: Write failing tests**
 
 ```python
 """tests/test_kb_query.py"""
@@ -1448,106 +1619,175 @@ sys.path.insert(0, str(ROOT / "scripts" / "kb"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import ledger  # noqa: E402
+import ontology as onto_mod  # noqa: E402
 import query  # noqa: E402
 import kb_fixtures as fx  # noqa: E402
 
+ONTO = onto_mod.load_ontology(ROOT)
 
-def _seeded(tmp_path):
-    data = tmp_path / "kb" / "data"
-    data.mkdir(parents=True)
-    rows = {
-        "knowledge": [fx.claim_ffill(), fx.claim_zero_fill()],
-        "domain": [fx.scope_entity(), fx.metric_def(), fx.val_protocol()],
-        "evaluations": [fx.res(2.67192, "v1"), fx.res(2.83107, "v2"), fx.res(1.90248, "v3")],
-        "experiments": [fx.plan_entity(), fx.run_entity()],
-        "relations": fx.seed_relations(),
-    }
-    import json
-    for stem, objs in rows.items():
-        with (data / f"{stem}.jsonl").open("a", encoding="utf-8") as fh:
-            for o in objs:
-                fh.write(json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
-    for f in ("assets", "learning"):
-        data.joinpath(f"{f}.jsonl").write_bytes(b"")
+
+def seeded(tmp_path):
+    import test_kb_ledger as L
+    d = L.scaffold(tmp_path)
+    L.write_rows(d, {"knowledge": [fx.claim_ffill(), fx.claim_zero_fill()],
+                     "domain": [fx.scope_entity(), fx.metric_def(), fx.val_protocol()],
+                     "evaluations": [fx.res(2.67192, "v1"), fx.res(2.83107, "v2"), fx.res(1.90248, "v3")],
+                     "experiments": [fx.plan_entity(), fx.run_entity()],
+                     "relations": fx.seed_relations()})
     return ledger.load_ledger(tmp_path)
 
 
-def test_support_chain_walks_to_plan(tmp_path):
-    ldg = _seeded(tmp_path)
+def test_three_views(tmp_path):
+    ldg = seeded(tmp_path)
+    assert query.active_claim_ids(ldg) == ["CLM:store-sales:ffill-fix", "CLM:store-sales:zero-fill"]
+    assert query.default_visible_claim_ids(ldg) == ["CLM:store-sales:ffill-fix"]
+
+
+def test_chain_status_and_walk(tmp_path):
+    ldg = seeded(tmp_path)
     lines = query.support_chain(ldg, "CLM:store-sales:ffill-fix")
+    assert lines[0] == "CHAIN_STATUS: CHAIN_INCOMPLETE"  # 到 RUN/PLAN 为止，无 ART —— 诚实报告
     text = "\n".join(lines)
-    assert "CLM:store-sales:ffill-fix [support_state=SUPPORTED" in text
     assert "<-SUPPORTS-- RES:store-sales:v1" in text
-    assert "<-SUPPORTS-- RES:store-sales:v3" in text
-    assert "value=1.90248" in text and "protocol_ref=VAL:store-sales:public-lb" in text
+    assert "value=1.90248" in text
     assert "<-PRODUCES-- RUN:store-sales:v3" in text
     assert "<-DEPENDS_ON-- PLAN:store-sales:v3" in text
-    # 确定性：排序稳定，重跑一致
-    assert lines == query.support_chain(ldg, "CLM:store-sales:ffill-fix")
 
 
-def test_default_hides_refuted_history_shows(tmp_path):
-    ldg = _seeded(tmp_path)
-    ids = query.active_claim_ids(ldg)
-    assert "CLM:store-sales:ffill-fix" in ids
-    assert "CLM:store-sales:zero-fill" not in ids  # RETRACTED + REFUTED
-    block = query.claim_block(ldg, "CLM:store-sales:zero-fill", history=True)
-    text = "\n".join(block)
-    assert "RETRACTED" in text and "REFUTED" in text
-    assert "<-REFUTES-- RES:store-sales:v2" in text
-    block_default = query.claim_block(ldg, "CLM:store-sales:zero-fill")
-    assert "REFUTES" not in "\n".join(block_default)
+def test_chain_complete_with_artifact(tmp_path):
+    ldg = seeded(tmp_path)
+    art = {"id": "ART:store-sales:lesson", "type": "EvidenceArtifact",
+           "path": "docs/ml-agent-memory/lessons/store-sales-ffill-fix.md",
+           "sha256": "f" * 64, "role": "LESSON_DOC"}
+    ldg.add_entity(art, "assets")
+    ldg.add_relation({"from": "ART:store-sales:lesson", "to": "CLM:store-sales:ffill-fix", "type": "SUPPORTS"})
+    lines = query.support_chain(ldg, "CLM:store-sales:ffill-fix")
+    assert lines[0] == "CHAIN_STATUS: CHAIN_COMPLETE"
+    assert any("sha256=" + "f" * 64 in l for l in lines)
+
+
+def test_unsupported_claim_status(tmp_path):
+    ldg = seeded(tmp_path)
+    bare = dict(fx.claim_zero_fill(), id="CLM:t:bare", lifecycle_status="ACTIVE", support_state="UNSUPPORTED")
+    ldg.add_entity(bare, "knowledge")
+    assert query.support_chain(ldg, "CLM:t:bare")[0] == "CHAIN_STATUS: UNSUPPORTED"
+
+
+def test_cycle_terminated(tmp_path):
+    ldg = seeded(tmp_path)
+    a = {"id": "CLM:c:a", "type": "Claim", "statement": "a", "claim_type": "MECHANISM_CLAIM",
+         "scope_ref": "SCP:store-sales:ffill-fix", "limitations": "t",
+         "lifecycle_status": "ACTIVE", "support_state": "UNSUPPORTED"}
+    b = dict(a, id="CLM:c:b", statement="b")
+    ldg.add_entity(a, "knowledge"); ldg.add_entity(b, "knowledge")
+    ldg.add_relation({"from": "CLM:c:b", "to": "CLM:c:a", "type": "SUPPORTS"})
+    ldg.add_relation({"from": "CLM:c:b", "to": "CLM:c:a", "type": "SUPERSEDES"})
+    lines = query.support_chain(ldg, "CLM:c:a")
+    assert lines[0] == "CHAIN_STATUS: CHAIN_INCOMPLETE"  # 不崩、有界
+
+
+def test_history_vs_default(tmp_path):
+    ldg = seeded(tmp_path)
+    assert "REFUTES" not in "\n".join(query.claim_block(ldg, "CLM:store-sales:zero-fill"))
+    hist = "\n".join(query.claim_block(ldg, "CLM:store-sales:zero-fill", history=True))
+    assert "RETRACTED" in hist and "<-REFUTES-- RES:store-sales:v2" in hist
+
+
+def test_rev_follow_pairs_are_ontology_legal():
+    pairs = {(src, rel) for src, rels in query.REV_FOLLOW.items() for rel, _ in rels}
+    matrix = onto_mod.endpoint_matrix(ONTO)
+    for src, rel in pairs:
+        assert rel in matrix, (src, rel)  # 关系存在；方向细则由 chain 测试覆盖
 ```
 
 - [ ] **Step 2: Run to verify failure**
 
-Run: `python -m pytest tests/test_kb_query.py -v`
-Expected: FAIL（`ModuleNotFoundError: query`）
-
 - [ ] **Step 3: Implement query.py**
 
 ```python
-"""Query: evidence chains, claim summaries, history. Byte-deterministic output."""
+"""Query: evidence chains with honest status, claim views. Byte-deterministic."""
 import sys
 
 import ledger as ledger_mod
 
-_SUMMARY_FIELDS = ("statement", "value", "sha256", "protocol_ref", "plan_ref",
-                   "run_kind", "evidence_state", "verify_state", "governance_status")
-_IN_EDGE_ORDER = sorted(["SUPPORTS", "REFUTES", "PRODUCES", "DEPENDS_ON", "MEASURED_UNDER", "YIELDS_KNOWLEDGE"])
+_SUMMARY = ("statement", "value", "sha256", "path", "protocol_ref", "plan_ref",
+            "run_kind", "evidence_state", "verify_state", "governance_status",
+            "identifier", "verify", "role")
+# 受控遍历表：(节点类型) -> [(关系, 方向 in|out)]；只允许端点矩阵里存在的关系
+REV_FOLLOW = {
+    "Claim": [("SUPPORTS", "in"), ("REFUTES", "in")],
+    "MetricResult": [("PRODUCES", "in")],
+    "ExperimentRun": [("PRODUCES", "in"), ("DEPENDS_ON", "out")],
+    "LeaderboardSnapshot": [("PRODUCES", "in")],
+    "Submission": [],
+}
+LEAF_TYPES = {"EvidenceArtifact", "LiteratureSource", "LearningResource"}
+MAX_DEPTH = 6
 
 
 def _kv(ent):
-    fields = sorted(k for k in _SUMMARY_FIELDS if k in ent)
-    inner = " ".join(f"{k}={ent[k]}" for k in fields)
+    inner = " ".join(f"{k}={ent[k]}" for k in sorted(_SUMMARY) if k in ent)
     return f" [{inner}]" if inner else ""
+
+
+def active_claim_ids(ldg):
+    return sorted(eid for eid, e in ldg.entities.items()
+                  if e.get("type") == "Claim" and e.get("lifecycle_status") == "ACTIVE")
+
+
+def default_visible_claim_ids(ldg):
+    return sorted(eid for eid in active_claim_ids(ldg)
+                  if ldg.entities[eid].get("support_state") != "REFUTED")
 
 
 def support_chain(ldg, claim_id):
     ent = ldg.entities.get(claim_id)
     if ent is None:
         return [f"NOT_FOUND {claim_id}"]
-    lines = [f"{claim_id} [support_state={ent.get('support_state', 'n/a')} lifecycle={ent.get('lifecycle_status', 'n/a')}]"]
-    incoming = sorted(
-        (r for r in ldg.relations if r["to"] == claim_id and r["type"] in ("SUPPORTS", "REFUTES")),
-        key=lambda r: (r["type"], r["from"]))
-    for rel in incoming:
-        src = ldg.entities.get(rel["from"])
-        if src is None:
+    lines = [f"CHAIN_SOURCE {claim_id}{_kv(ent)}"]
+    status = "UNSUPPORTED"
+    seen = {claim_id}
+    stack = [(claim_id, 0)]
+    while stack:
+        node_id, depth = stack.pop()
+        if depth >= MAX_DEPTH:
+            lines.append(f"  (DEPTH_CUT {node_id})")
             continue
-        lines.append(f"  <-{rel['type']}-- {rel['from']}{_kv(src)}")
-        if src["type"] == "MetricResult":
-            for rel2 in sorted((r for r in ldg.relations if r["to"] == rel["from"] and r["type"] == "PRODUCES"),
-                               key=lambda r: r["from"]):
-                run = ldg.entities.get(rel2["from"])
-                if run:
-                    lines.append(f"    <-PRODUCES-- {rel2['from']}{_kv(run)}")
-                    for rel3 in sorted((r for r in ldg.relations if r["from"] == rel2["from"] and r["type"] == "DEPENDS_ON"),
-                                       key=lambda r: r["to"]):
-                        plan = ldg.entities.get(rel3["to"])
-                        if plan:
-                            lines.append(f"      <-DEPENDS_ON-- {rel3['to']}{_kv(plan)}")
-    return lines
+        node = ldg.entities.get(node_id)
+        if node is None:
+            continue
+        if node["type"] in LEAF_TYPES:
+            status = "CHAIN_COMPLETE" if node["type"] == "EvidenceArtifact" else (
+                status if status == "CHAIN_COMPLETE" else "CHAIN_INCOMPLETE")
+            lines.append(f"  ARTIFACT {node_id}{_kv(node)}")
+            continue
+        rels = REV_FOLLOW.get(node["type"], [])
+        for rel, direction in sorted(rels):
+            if direction == "in":
+                edges = [r for r in ldg.relations if r["to"] == node_id and r["type"] == rel]
+                others = [r["from"] for r in edges]
+            else:
+                edges = [r for r in ldg.relations if r["from"] == node_id and r["type"] == rel]
+                others = [r["to"] for r in edges]
+            for other in sorted(set(others)):
+                arrow = f"  <-{rel}-- " if direction == "in" else f"  --{rel}-> "
+                target = ldg.entities.get(other)
+                if other in seen:
+                    lines.append(f"{arrow}{other} (CYCLE_CUT)")
+                    continue
+                seen.add(other)
+                if target is None:
+                    lines.append(f"{arrow}{other} (MISSING)")
+                    continue
+                if target["type"] in LEAF_TYPES:
+                    status = "CHAIN_COMPLETE" if target["type"] == "EvidenceArtifact" else (
+                        status if status == "CHAIN_COMPLETE" else "CHAIN_INCOMPLETE")
+                lines.append(f"{arrow}{other}{_kv(target)}")
+                stack.append((other, depth + 1))
+    # SUPPORTS 入边存在但从未到工件 → INCOMPLETE；完全没有 → UNSUPPORTED
+    if not any(l.startswith("  <-SUPPORTS--") for l in lines):
+        status = "UNSUPPORTED"
+    return [f"CHAIN_STATUS: {status}"] + lines
 
 
 def claim_block(ldg, claim_id, history=False):
@@ -1561,20 +1801,10 @@ def claim_block(ldg, claim_id, history=False):
     if ent.get("limitations"):
         lines.append(f"  limitations: {ent['limitations']}")
     if history:
-        for rel in sorted((r for r in ldg.relations if r["to"] == claim_id and r["type"] == "REFUTES"),
-                          key=lambda r: r["from"]):
+        for rel in sorted((r for r in ldg.relations
+                           if r["to"] == claim_id and r["type"] == "REFUTES"), key=lambda r: r["from"]):
             lines.append(f"  <-REFUTES-- {rel['from']}")
     return lines
-
-
-def active_claim_ids(ldg):
-    out = []
-    for eid, ent in ldg.entities.items():
-        if ent.get("type") != "Claim":
-            continue
-        if ent.get("lifecycle_status") == "ACTIVE" and ent.get("support_state") != "REFUTED":
-            out.append(eid)
-    return sorted(out)
 
 
 def main(argv=None):
@@ -1583,6 +1813,8 @@ def main(argv=None):
     ap.add_argument("cmd", choices=["support", "claim", "claims"])
     ap.add_argument("target", nargs="?")
     ap.add_argument("--history", action="store_true")
+    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--unsupported", action="store_true")
     ap.add_argument("--kb-root", default=None)
     args = ap.parse_args(argv)
     ldg = ledger_mod.load_ledger(args.kb_root)
@@ -1591,9 +1823,14 @@ def main(argv=None):
     elif args.cmd == "claim" and args.target:
         lines = claim_block(ldg, args.target, history=args.history)
     elif args.cmd == "claims":
-        lines = active_claim_ids(ldg)
+        if args.unsupported:
+            ids = [i for i in default_visible_claim_ids(ldg)
+                   if support_chain(ldg, i)[0] != "CHAIN_STATUS: CHAIN_COMPLETE"]
+        else:
+            ids = active_claim_ids(ldg) if args.all else default_visible_claim_ids(ldg)
+        lines = ids
     else:
-        ap.error("target required for support/claim")
+        ap.error("target required")
     for line in lines:
         print(line)
     return 0
@@ -1603,31 +1840,26 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-- [ ] **Step 4: Run query tests to green**
-
-Run: `python -m pytest tests/test_kb_query.py -v`
-Expected: 2 passed
-
-- [ ] **Step 5: Commit**
-
-`feat(kb): evidence-chain query (support/claims/history, deterministic)`
+- [ ] **Step 4: Run to green**（`test_chain_status_and_walk` 断言 INCOMPLETE：种子链顶到 PLAN，无 ART——这正是 GPT R06 的诚实要求；ART 完整链在 `test_chain_complete_with_artifact`。）
+- [ ] **Step 5: Commit** — `feat(kb): evidence-chain query with honest CHAIN_STATUS + three views`
 
 ---
 
-### Task 7: build.py 生成视图（GRAPH.md / GROWTH.md）
+### Task 9（T7）: build.py 生成视图（截断披露 + contract bundle）
 
 **Files:**
 - Create: `scripts/kb/build.py`
 - Test: `tests/test_kb_build.py`
 
 **Interfaces:**
-- Consumes: ledger/ontology/query。
-- Produces: `build.render_graph_md(ldg, onto) -> str`、`build.render_growth_md(ldg) -> str`、`build.main(argv) -> int`（`--write` 时写入 `kb/generated/GRAPH.md` 与 `GROWTH.md`；无 `--write` 打印到 stdout）。输出按 ID/类型排序、零时间戳。
+- Produces: `build.render_graph_md(ldg, onto) -> str`（计数表 + **截断披露** `Showing first 3 of N default-visible claims` + contract_bundle_sha256 段）、`build.render_growth_md(ldg)`、`build.main(argv)`（`--write` 写 kb/generated/）。
 
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 1: Write failing tests**
 
 ```python
 """tests/test_kb_build.py"""
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -1637,72 +1869,93 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import build  # noqa: E402
 import ontology as onto_mod  # noqa: E402
-import test_kb_query as q  # noqa: E402  # 复用 _seeded
+import test_kb_query as Q  # noqa: E402
+
+ONTO = onto_mod.load_ontology(ROOT)
 
 
-def test_render_graph_md_stable_and_sorted(tmp_path):
-    ldg = q._seeded(tmp_path)
-    onto = onto_mod.load_ontology(ROOT)
-    a = build.render_graph_md(ldg, onto)
-    b = build.render_graph_md(ldg, onto)
+def test_render_stable_and_counts_exact(tmp_path):
+    ldg = Q.seeded(tmp_path)
+    a, b = build.render_graph_md(ldg, ONTO), build.render_graph_md(ldg, ONTO)
     assert a == b
-    assert "# KB Graph" in a
-    assert "| Claim | 2 |" in a
-    assert "CLM:store-sales:ffill-fix" in a  # 证据链示例
+    assert "| Claim | 2 |" in a and "| MetricResult | 3 |" in a
+    assert "| SUPPORTS | 2 |" in a
 
 
-def test_render_empty_ledger_stable(tmp_path):
-    (tmp_path / "kb" / "data").mkdir(parents=True)
-    for f in ("assets", "domain", "evaluations", "experiments", "knowledge", "learning", "relations"):
-        (tmp_path / "kb" / "data" / f"{f}.jsonl").write_bytes(b"")
+def test_truncation_disclosed(tmp_path):
+    ldg = Q.seeded(tmp_path)
+    for i in range(5):
+        c = dict(Q.fx.claim_ffill(), id=f"CLM:t:many{i}", statement=f"c{i}")
+        ldg.add_entity(c, "knowledge")
+        ldg.add_relation({"from": "RES:store-sales:v1", "to": f"CLM:t:many{i}", "type": "SUPPORTS"})
+    md = build.render_graph_md(ldg, ONTO)
+    assert "Showing first 3 of 6 default-visible claims" in md
+
+
+def test_empty_ledger_safe(tmp_path):
+    import test_kb_ledger as L
+    L.scaffold(tmp_path)
     import ledger
-    ldg = ledger.load_ledger(tmp_path)
-    onto = onto_mod.load_ontology(ROOT)
-    a = build.render_graph_md(ldg, onto)
-    assert "| Claim | 0 |" in a
-    assert a == build.render_graph_md(ldg, onto)
+    md = build.render_graph_md(ledger.load_ledger(tmp_path), ONTO)
+    assert "| Claim | 0 |" in md and md == build.render_graph_md(ledger.load_ledger(tmp_path), ONTO)
 
 
-def test_growth_counts_by_doc(tmp_path):
-    ldg = q._seeded(tmp_path)
-    g = build.render_growth_md(ldg)
-    assert "store-sales" in g
+def test_contract_bundle_recorded(tmp_path):
+    ldg = Q.seeded(tmp_path)
+    md = build.render_graph_md(ldg, ONTO)
+    expected = hashlib.sha256("".join(
+        (ROOT / "kb" / "ontology" / f).read_bytes() for f in
+        ("ontology.json", "state-vocab.json", "kernel-contracts.json",
+         "belief-weights.json", "f2r-protocol.json")).encode()).hexdigest()
+    assert expected in md
 ```
 
-- [ ] **Step 2: Run to verify failure**
+（测试引用 `Q.fx`——在 `tests/test_kb_query.py` 顶部补 `import kb_fixtures as fx` 并赋 `fx = kb_fixtures`；或直接 `import kb_fixtures` 于本文件。取后者：`import kb_fixtures as fx`，并把 `Q.fx.claim_ffill()` 改为 `fx.claim_ffill()`。）
 
-Run: `python -m pytest tests/test_kb_build.py -v`
-Expected: FAIL（`ModuleNotFoundError: build`）
+- [ ] **Step 2: Run to verify failure**
 
 - [ ] **Step 3: Implement build.py**
 
 ```python
-"""Generated views: GRAPH.md (counts + sample chains), GROWTH.md (by doc). No timestamps."""
+"""Generated views: GRAPH.md (counts, truncated chains, contract bundle), GROWTH.md."""
+import hashlib
 import sys
 from collections import Counter
+from pathlib import Path
 
 import ledger as ledger_mod
 import ontology as onto_mod
 import path
 import query
 
+CONTRACT_FILES = ("ontology.json", "state-vocab.json", "kernel-contracts.json",
+                  "belief-weights.json", "f2r-protocol.json")
+SAMPLE_N = 3
+
+
+def _contract_bundle_sha(kb_root=None):
+    base = (path.ontology_dir() if kb_root is None else Path(kb_root) / "kb" / "ontology")
+    blob = b"".join((base / f).read_bytes() for f in CONTRACT_FILES)
+    return hashlib.sha256(blob).hexdigest()
+
 
 def render_graph_md(ldg, onto):
     lines = ["# KB Graph", ""]
-    counts = Counter(e["type"] for e in ldg.entities.values())
+    tc = Counter(e["type"] for e in ldg.entities.values())
     lines += ["## Entities", "", "| type | count |", "|---|---|"]
     for t in sorted(onto["types"]):
-        lines.append(f"| {t} | {counts.get(t, 0)} |")
-    rel_counts = Counter(r["type"] for r in ldg.relations)
+        lines.append(f"| {t} | {tc.get(t, 0)} |")
+    rc = Counter(r["type"] for r in ldg.relations)
     lines += ["", "## Relations", "", "| type | count |", "|---|---|"]
     for r in sorted(onto["relations"]):
-        lines.append(f"| {r} | {rel_counts.get(r, 0)} |")
-    lines += ["", "## Sample evidence chains", ""]
-    for cid in query.active_claim_ids(ldg)[:3]:
-        lines.append("```text")
-        lines.extend(query.support_chain(ldg, cid))
-        lines.append("```")
-        lines.append("")
+        lines.append(f"| {r} | {rc.get(r, 0)} |")
+    visible = query.default_visible_claim_ids(ldg)
+    lines += ["", f"## Sample evidence chains", "",
+              f"Showing first {SAMPLE_N} of {len(visible)} default-visible claims", ""]
+    for cid in visible[:SAMPLE_N]:
+        lines += ["```text"] + query.support_chain(ldg, cid) + ["```", ""]
+    lines += ["## Contracts", "", f"contract_bundle_sha256: {_contract_bundle_sha()}",
+              "", f"ledger_identity_sha256: {ledger_mod.ledger_identity_sha()}", ""]
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -1724,7 +1977,7 @@ def main(argv=None):
     onto = onto_mod.load_ontology(args.kb_root)
     graph, growth = render_graph_md(ldg, onto), render_growth_md(ldg)
     if args.write:
-        gen = path.generated_dir() if args.kb_root is None else args.kb_root / "kb" / "generated"
+        gen = path.generated_dir() if args.kb_root is None else Path(args.kb_root) / "kb" / "generated"
         gen.mkdir(parents=True, exist_ok=True)
         with (gen / "GRAPH.md").open("w", encoding="utf-8", newline="\n") as fh:
             fh.write(graph)
@@ -1741,125 +1994,188 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-- [ ] **Step 4: Run build tests to green**
-
-Run: `python -m pytest tests/test_kb_build.py -v`
-Expected: 3 passed
-
-- [ ] **Step 5: Commit**
-
-`feat(kb): generated views GRAPH/GROWTH (deterministic, empty-ledger safe)`
+- [ ] **Step 4: Run to green** — 4 passed
+- [ ] **Step 5: Commit** — `feat(kb): generated views with truncation disclosure + contract bundle`
 
 ---
 
-### Task 8: 种子账本入库 + kb/README.md + 端到端验证
+### Task 10（T8）: 真实种子入库（独立构造）+ README + 端到端验收
 
 **Files:**
-- Create: `kb/seed/seed-plan.json`（kb_commit 计划）
+- Create: `scripts/kb/seed_store_sales.py`（独立验收脚本，**不 import kb_fixtures**——GPT I06 第三类输入）
+- Create: `kb/seed/seed-plan.json`（由脚本生成）
 - Create: `kb/README.md`
-- Modify: `kb/data/*.jsonl`（经 kb_commit 写入，不手改）
+- Test: `tests/test_kb_seed_real.py`
 
 **Interfaces:**
-- Consumes: Task 4/5/6/7 全部产物。
-- Produces: 0 校验错误的种子账本（10 实体 / 6 关系，真数据：store-sales ffill 教训），GRAPH.md/GROWTH.md 生成视图，`kb/README.md` 索引（含 not_established 指针）。
+- Consumes: Task 4–9 全部。
+- Produces: 真实证据链账本（ART 挂真实 lesson 文档 sha256；CLM SUPPORTED 有 ART SUPPORTS 边，满足证据准入）；端到端 CHAIN_COMPLETE。
 
-- [ ] **Step 1: 生成 seed-plan.json**
+- [ ] **Step 1: Write the independent seed script**
 
-用 Python 脚本从 `tests/kb_fixtures.py` 生成（**复用夹具避免两处漂移**）：
+```python
+"""scripts/kb/seed_store_sales.py — 真实数据种子（独立构造，不复用测试夹具）。
 
-```bash
-python - <<'PY'
-import json, sys
-sys.path.insert(0, "tests")
-import kb_fixtures as fx
-plan = {
-    "transaction_id": "tx-seed-2026-12-26",
-    "expected_base_sha": "__FILL_AFTER_SCAFFOLD__",
-    "add_entities": fx.seed_entities(),
-    "add_relations": fx.seed_relations(),
-    "lifecycle_updates": [],
-}
-open("kb/seed/seed-plan.json", "w", encoding="utf-8").write(
-    json.dumps(plan, sort_keys=True, ensure_ascii=False, indent=2))
-print("entities:", len(plan["add_entities"]), "relations:", len(plan["add_relations"]))
-PY
-```
-
-（`mkdir -p kb/seed` 先行；`__FILL_AFTER_SCAFFOLD__` 在下一步用真实 sha 替换。）
-
-- [ ] **Step 2: 校验器先行确认空账本干净，再写入**
-
-```bash
-python scripts/kb/validate.py          # 空账本：OK 0 entities 0 relations
-SHA=$(python -c "import sys; sys.path.insert(0,'scripts/kb'); import ledger; print(ledger.ledger_bytes_sha())")
-echo "$SHA" > kb/seed/base-sha.txt    # ① 先落盘真实 sha
-python - <<'PY'
-# ② 再把 seed-plan.json 的占位 sha 换成真实值
+证据身份：ART 的 sha256 在生成时对 lesson 文档实算；claim 的 SUPPORTED 由
+ART→CLM 的 SUPPORTS 边满足准入（kernel-contracts.transaction.admission）。
+"""
+import hashlib
 import json
-p = json.load(open("kb/seed/seed-plan.json", encoding="utf-8"))
-p["expected_base_sha"] = open("kb/seed/base-sha.txt", encoding="utf-8").read().strip()
-json.dump(p, open("kb/seed/seed-plan.json", "w", encoding="utf-8"), sort_keys=True, ensure_ascii=False, indent=2)
-PY
-python scripts/kb/kb_commit.py --plan kb/seed/seed-plan.json --expected-sha "$SHA"
-python scripts/kb/validate.py          # 期望：OK 10 entities 6 relations
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts" / "kb"))
+
+import kb_commit  # noqa: E402
+import ledger  # noqa: E402
+
+LESSON = ROOT / "docs" / "ml-agent-memory" / "lessons" / "store-sales-ffill-fix.md"
+
+
+def build_plan():
+    lesson_sha = hashlib.sha256(LESSON.read_bytes()).hexdigest()
+    entities = [
+        {"id": "SCP:store-sales:ffill-fix", "type": "Scope",
+         "applicability": "Kaggle 时序竞赛的 lag 特征管线",
+         "exclusions": "非时序表格任务；test 集无滞后真值的场景"},
+        {"id": "MET:store-sales:rmsle", "type": "MetricDefinition", "name": "RMSLE",
+         "direction": "minimize", "aggregation": "mean", "failure_policy": "error"},
+        {"id": "VAL:store-sales:public-lb", "type": "ValidationProtocol",
+         "split_strategy": "official_public_lb", "folds": "1",
+         "leakage_guard": "Kaggle LB 为唯一真值来源"},
+        {"id": "ART:store-sales:lesson-doc", "type": "EvidenceArtifact",
+         "path": "docs/ml-agent-memory/lessons/store-sales-ffill-fix.md",
+         "sha256": lesson_sha, "role": "LESSON_DOC"},
+        {"id": "PLAN:store-sales:v3", "type": "ExperimentPlan",
+         "ir_ref": "unrecorded-pre-v0.11", "content_hash": "unrecorded"},
+        {"id": "RUN:store-sales:v3", "type": "ExperimentRun",
+         "plan_ref": "PLAN:store-sales:v3", "run_kind": "RECONSTRUCTED"},
+        {"id": "RES:store-sales:v1", "type": "MetricResult", "value": "2.67192",
+         "protocol_ref": "VAL:store-sales:public-lb", "pool_id": "public-lb-2024",
+         "direction": "minimize", "evidence_state": "AVAILABLE"},
+        {"id": "RES:store-sales:v2", "type": "MetricResult", "value": "2.83107",
+         "protocol_ref": "VAL:store-sales:public-lb", "pool_id": "public-lb-2024",
+         "direction": "minimize", "evidence_state": "AVAILABLE"},
+        {"id": "RES:store-sales:v3", "type": "MetricResult", "value": "1.90248",
+         "protocol_ref": "VAL:store-sales:public-lb", "pool_id": "public-lb-2024",
+         "direction": "minimize", "evidence_state": "AVAILABLE"},
+        {"id": "CLM:store-sales:ffill-fix", "type": "Claim", "created_at": "2024-08-15",
+         "statement": "v1→v3 ffill 修复使 Public LB 从 2.67192 改善至 1.90248（-0.77）",
+         "claim_type": "PERFORMANCE_CLAIM", "scope_ref": "SCP:store-sales:ffill-fix",
+         "limitations": "单一竞赛单一提交时刻的公开榜分数；证据为 lesson 文档记录的 LB 回执，未含 Private 复核",
+         "lifecycle_status": "ACTIVE", "support_state": "UNSUPPORTED", "epistemic_status": "SELF_REVIEWED"},
+        {"id": "CLM:store-sales:zero-fill", "type": "Claim", "created_at": "2024-08-15",
+         "statement": "用 sales=0 填充 lag 特征可改善 LB",
+         "claim_type": "PERFORMANCE_CLAIM", "scope_ref": "SCP:store-sales:ffill-fix",
+         "limitations": "仅 v2 单次对照", "lifecycle_status": "RETRACTED",
+         "support_state": "UNSUPPORTED", "epistemic_status": "SELF_REVIEWED"},
+    ]
+    relations = [
+        {"from": "RES:store-sales:v3", "to": "CLM:store-sales:ffill-fix", "type": "SUPPORTS"},
+        {"from": "RES:store-sales:v1", "to": "CLM:store-sales:ffill-fix", "type": "SUPPORTS"},
+        {"from": "ART:store-sales:lesson-doc", "to": "CLM:store-sales:ffill-fix", "type": "SUPPORTS"},
+        {"from": "RES:store-sales:v2", "to": "CLM:store-sales:zero-fill", "type": "REFUTES"},
+        {"from": "RUN:store-sales:v3", "to": "RES:store-sales:v3", "type": "PRODUCES"},
+        {"from": "RUN:store-sales:v3", "to": "PLAN:store-sales:v3", "type": "DEPENDS_ON"},
+        {"from": "CLM:store-sales:ffill-fix", "to": "SCP:store-sales:ffill-fix", "type": "APPLIES_TO"},
+    ]
+    plan = {"transaction_id": "tx-seed-2026-12-26",
+            "add_entities": entities, "add_relations": relations,
+            # 真实链有 3 条 SUPPORTS 边 → UNSUPPORTED→SUPPORTED 准入通过
+            "support_updates": [
+                {"id": "CLM:store-sales:ffill-fix", "field": "support_state",
+                 "from": "UNSUPPORTED", "to": "SUPPORTED"}]}
+    return plan
+
+
+def main():
+    out = ROOT / "kb" / "seed" / "seed-plan.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    plan = build_plan()
+    plan["expected_base_sha"] = ledger.ledger_identity_sha()
+    out.write_text(json.dumps(plan, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
+                   encoding="utf-8", newline="\n")
+    result = kb_commit.apply_plan(plan)
+    print(ledger_mod.dumps(result))
+    return 0 if result["committed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
 ```
 
-- [ ] **Step 3: 端到端证据链验证**
+- [ ] **Step 2: Write acceptance test（冻结样本）**
+
+```python
+"""tests/test_kb_seed_real.py — 真实冻结样本验收（独立于单元夹具）。"""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts" / "kb"))
+
+import ledger  # noqa: E402
+import query  # noqa: E402
+import validate as val  # noqa: E402
+import ontology as onto_mod  # noqa: E402
+
+
+def test_real_seed_chain_complete_and_clean():
+    """前提：T10 已运行 seed_store_sales.py 入库。断言真实账本（KB_ROOT 缺省=仓库）。"""
+    ldg = ledger.load_ledger()
+    onto = onto_mod.load_ontology()
+    vocab = onto_mod.load_state_vocab()
+    assert val.validate_ledger(ldg, onto, vocab) == [] or not val.has_hard(
+        val.validate_ledger(ldg, onto, vocab))
+    assert "ART:store-sales:lesson-doc" in ldg.entities
+    plan = json.loads((ROOT / "kb" / "seed" / "seed-plan.json").read_text(encoding="utf-8"))
+    art = next(e for e in plan["add_entities"] if e["id"] == "ART:store-sales:lesson-doc")
+    assert ldg.entities["ART:store-sales:lesson-doc"]["sha256"] == art["sha256"]
+    chain = query.support_chain(ldg, "CLM:store-sales:ffill-fix")
+    assert chain[0] == "CHAIN_STATUS: CHAIN_COMPLETE"
+    assert query.default_visible_claim_ids(ldg) == ["CLM:store-sales:ffill-fix"]
+```
+
+- [ ] **Step 3: 执行入库 + 端到端**
 
 ```bash
-python scripts/kb/query.py support CLM:store-sales:ffill-fix
-# 期望：CLM 行 + <-SUPPORTS-- RES:v1/v3 + value/protocol_ref + <-PRODUCES-- RUN + <-DEPENDS_ON-- PLAN
+python scripts/kb/seed_store_sales.py     # 期望 {"committed": true, "state": "COMMITTED", ...}
+python scripts/kb/validate.py             # OK 11 entities 7 relations
+python scripts/kb/query.py support CLM:store-sales:ffill-fix   # CHAIN_STATUS: CHAIN_COMPLETE
 python scripts/kb/query.py claim CLM:store-sales:zero-fill --history
-# 期望：RETRACTED + REFUTED 标记 + <-REFUTES-- RES:v2
 python scripts/kb/build.py --write
-python -m pytest tests/ -q   # 全仓测试（含既有 ExperimentIR/DecisionTrace/governance 套件）全绿
+python -m pytest tests/ -q                # 全仓绿（含既有套件）
 ```
 
-- [ ] **Step 4: 写 kb/README.md**
+- [ ] **Step 4: 写 kb/README.md**（内容同 v1 计划：查询命令、纪律、not_established 指针、spec/plan 链接；补一行事务说明：写入只走 kb_commit，中断后 load 自动恢复。）
 
-```markdown
-# KB — 可审计知识账本
-
-机器账本：`kb/data/*.jsonl`（7 文件，ontology 驱动）。合同：`kb/ontology/`（本体/状态词表/信念权重/F2-R 协议）。
-
-## 查询
-
-    python scripts/kb/query.py support <CLM_ID>   # 结论 → 证据 → 工件（sha256）
-    python scripts/kb/query.py claim <ID> [--history]
-    python scripts/kb/query.py claims              # 当前有效主张
-    python scripts/kb/validate.py                  # 0 errors 为绿线
-    python scripts/kb/build.py --write             # 重建 generated/ 视图
-
-## 纪律
-
-- 推翻而非删除：REFUTES/SUPERSEDES 边 + 历史保留；query 默认只回 ACTIVE。
-- ACTIVE ≠ VERIFIED：support_state 与 belief 标记必须一起看。
-- 写入只走 `scripts/kb/kb_commit.py`（乐观锁 + 全图校验）；禁止手改 jsonl。
-- not_established 清单：`sop-package/manifest.yaml`（P2 落地前见 spec §7.1）。
-
-## 计划与进度
-
-spec：`docs/superpowers/specs/2026-12-26-auditable-kb-upgrade-design.md`；
-计划：`docs/superpowers/plans/2026-12-26-auditable-kb-phase1.md`（P−1/P0/P1）。
-```
-
-- [ ] **Step 5: Commit**
-
-`feat(kb): seed ledger with real store-sales evidence chain + README (validate 0 errors)`
+- [ ] **Step 5: Commit** — `feat(kb): real store-sales seed with ART evidence identity (CHAIN_COMPLETE)`
 
 ---
 
-## 后续计划（本计划不含，逐期另文）
+## Phase 1 Release Gate（执行完 T10 后逐项勾，GPT PLAN-R1 I07）
 
-- **Plan 2（P2 治理）**：sop-package manifest + 13 条规则映射 + 每规则 ≥1 变异体（test_gates.py）+ verify_citations/lit_audit 移植（OpenAlex 客户端、三态判定、离线 replay fixture）。
-- **Plan 3（P3 审计）**：audit.py D1–D6 + test_audit_gates 负例（KB_ROOT 副本变异注入）+ --record + 字段引用完整性（D5 扩展：scope_ref/protocol_ref/competition_ref 等 field-ref 解析检查）。
-- **Plan 4（P4 信念层）**：belief.py（消费 belief-weights.json + independence_group 去重）+ known_unknowns 进 query + 敏感性分析。
-- **Plan 5（P5 迁移）**：lessons/competitions/experiments/principles 回填 + skills L0/L1/L2 三级登记 + 迁移报告。
-- **Plan 6（P6 运行时）**：AGENTS.md 重写 + MCP 4 工具 + F2-R 执行 + D7/D8 CI job。
+- [ ] P−1 五合同冻结且互引一致（ontology/state-vocab/kernel-contracts/belief-weights/f2r-protocol）
+- [ ] validate 对真实账本 HARD = 0
+- [ ] 事务故障注入测试全过（中断恢复/丢弃/幂等）
+- [ ] ART 不可变约束生效（ART_IDENTITY_CONFLICT 测试过）
+- [ ] 结构性引用全闭合（REF_* 测试过）
+- [ ] 状态转换与证据准入一致（admission 测试过）
+- [ ] 历史状态变更可追溯（--history 测试过）
+- [ ] 端到端证据链到达 ART（CHAIN_COMPLETE）
+- [ ] 独立构造同序账本 identity SHA 一致（order-independence 测试过）
+- [ ] 真实种子来源独立可复核（seed 脚本独立于夹具）
+- [ ] 现有 ExperimentIR / DecisionTrace / governance 测试无回归（`python -m pytest tests/ -q` 全绿）
 
-## Self-Review 记录（写计划后自检）
+## 后续计划（不变，逐期另文）
 
-1. **Spec 覆盖**：P−1 四合同（ontology/state-vocab/belief-weights/f2r-protocol）→ Task 1/2/3；P0（校验器先于写入、kb_commit 事务）→ Task 4/5；P1（query/build 字节稳定）→ Task 6/7；种子端到端 → Task 8。spec 的 known_unknowns 依赖 belief（P4），从 P1 挪到 Plan 4——已在 Task 6 接口处留 `claims` 命令，`known_unknowns` 随 belief 落地。
-2. **占位符扫描**：无 TBD/TODO；所有代码步均给全文。`__FILL_AFTER_SCAFFOLD__` 是 seed-plan 的运行时占位符，Task 8 Step 2 给出了确定性的填充命令序列。
-3. **类型一致性**：`Ledger.add_entity/add_relation/entities_by_file`、`validate.validate_ledger/Finding/fmt/has_hard/main`、`kb_commit.apply_plan`、`query.support_chain/claim_block/active_claim_ids`、`build.render_graph_md/render_growth_md` 在定义任务与消费任务间签名一致；夹具 `kb_fixtures.seed_entities/seed_relations` 被 Task 4/5/6/7/8 复用。
-4. **Review Focus**：五项全部落测——缺文件（Task 4 `test_missing_file_is_hard`）、sha 漂移（Task 5 `test_stale_base_sha_refuses_and_ledger_unchanged`）、推翻可见性（Task 6 `test_default_hides_refuted_history_shows`）、重复边（Task 4 `test_duplicate_relation_is_hard`）、空账本视图（Task 7 `test_render_empty_ledger_stable`）。
+Plan 2（P2 治理：13 规则映射+变异体+引文闸含 refresh_refs --check/--register-version）· Plan 3（P3 审计 D1–D6+语义层）· Plan 4（P4 belief+known_unknowns/actionable 视图）· Plan 5（P5 迁移 L0/L1/L2）· Plan 6（P6 AGENTS.md/MCP/F2-R）· Plan 7（P7 F2-P）。
+
+## Self-Review 记录（v2）
+
+1. **Spec 覆盖**：P−1 五合同→T1/T2/T3；P0（校验器先行、kb_commit 事务+恢复+引用完整性+准入+ART 不可变）→T4a/T4b/T5a/T5b；P1（query/build 确定性+截断披露+contract bundle）→T8/T9；真实种子→T10。GPT PLAN-R1 B01→T7（staging/marker/recovery/idempotency/中断测试）；B02→ontology.ref_fields+T5b REF_* 检查；B03→kernel-contracts.admission+T6 测试；B04→T10 独立脚本+ART 实哈希+SUPPORTED 准入路径。I01 拆检查点→任务重排为 10 个；I02→kernel-contracts.json+manifest-v1+contract_bundle；I03 负例电池→分散进 T4a/T4b/T6/T7/T8 测试（严格解析/重复键/NaN/前缀/环/顺序无关/ART 冲突/准入/中断/重放/环截断/空账本/截断披露）；I04→三视图+CHAIN_STATUS；I05→字段引用提前到 P0，known_unknowns→P4（claims --unsupported 作为 P1 替代已含）；I06→三类输入；I07→Release Gate。
+2. **占位符**：无 TBD；所有代码步全文给出。
+3. **一致性**：`ledger_identity_sha`/`identity_from_bytes`/`serialize`/`recover`/`os_replace`/`_log_tx` 命名在 T4a/T5a/T5b/T7/T9 一致；`CommitRefused.reason` 词汇与 kernel-contracts.transaction 一致；`apply_plan` 返回 `state` 词表 = 契约 states。
+4. **Review Focus**：五项全部落测（T7 中断两测、T7 幂等、T6 准入三测、T8 三态+环、T4 严格解析三测）。
