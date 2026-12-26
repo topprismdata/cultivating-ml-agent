@@ -1,0 +1,20 @@
+
+--- Stage 1: load bank (393 shared members) ---
+[23:04:10 +7s] [R04_bank_stack] [INFO]   members=393 O=(699689, 393) T=(299867, 393) (7s)
+
+--- Stage 2: nested stack over bank ---
+[23:10:26 +383s] [R04_bank_stack] [METRIC] stack_oof_bank: 0.8378
+[23:10:26 +383s] [R04_bank_stack] [INFO]   fold aucs=[0.837815, 0.838247, 0.83694, 0.838612, 0.837654] C=[0.003, 0.003, 0.003, 0.003, 0.03]
+
+--- Stage 3: + our R03 member ---
+[23:23:13 +1150s] [R04_bank_stack] [INFO]   adds_anything: your OOF alone 0.83649; bank stack 0.83784; with yours 0.83784; paired -0.00000 +/- 0.00000, 3/5 folds better: tie
+[23:29:27 +1524s] [R04_bank_stack] [METRIC] stack_oof_bank_r03: 0.8378
+[23:29:27 +1524s] [R04_bank_stack] [METRIC] stack_oof: 0.8378
+[evaluation_gate] PASSED: cv=0.8378 +/- 0.0006
+
+--- Stage 4: partner rank blends ---
+[23:29:28 +1525s] [R04_bank_stack] [INFO]   wrote submission_r04_malyshevdanil_w05.csv (w=0.05, partner_lb=0.83953)
+[23:29:29 +1525s] [R04_bank_stack] [INFO]   wrote submission_r04_malyshevdanil_w10.csv (w=0.1, partner_lb=0.83953)
+[23:29:30 +1526s] [R04_bank_stack] [INFO]   wrote submission_r04_goodpjw2008_w05.csv (w=0.05, partner_lb=0.83956)
+[23:29:30 +1527s] [R04_bank_stack] [INFO]   wrote submission_r04_goodpjw2008_w10.csv (w=0.1, partner_lb=0.83956)
+[23:29:33 +1529s] [R04_bank_stack] [INFO]   wrote submission_r04_stack.csv, metrics_R04.json (1529.4s)

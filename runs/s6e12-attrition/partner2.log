@@ -1,0 +1,17 @@
+Downloading submission.csv to data/public_subs/goodpjw2008
+  0%|          | 0.00/7.70M [00:00<?, ?B/s] 13%|█▎        | 1.00M/7.70M [00:00<00:02, 3.01MB/s] 26%|██▌       | 2.00M/7.70M [00:00<00:01, 4.85MB/s] 52%|█████▏    | 4.00M/7.70M [00:00<00:00, 8.30MB/s] 65%|██████▍   | 5.00M/7.70M [00:00<00:00, 8.17MB/s] 78%|███████▊  | 6.00M/7.70M [00:01<00:00, 5.95MB/s]100%|██████████| 7.70M/7.70M [00:01<00:00, 8.31MB/s]100%|██████████| 7.70M/7.70M [00:01<00:00, 7.11MB/s]
+
+Output file downloaded to data/public_subs/goodpjw2008\submission.csv
+Downloading submission_part1.csv to data/public_subs/goodpjw2008
+  0%|          | 0.00/7.70M [00:00<?, ?B/s] 13%|█▎        | 1.00M/7.70M [00:00<00:03, 2.30MB/s] 26%|██▌       | 2.00M/7.70M [00:00<00:01, 4.05MB/s] 39%|███▉      | 3.00M/7.70M [00:00<00:01, 3.61MB/s] 65%|██████▍   | 5.00M/7.70M [00:01<00:00, 5.96MB/s] 91%|█████████ | 7.00M/7.70M [00:01<00:00, 8.17MB/s]100%|██████████| 7.70M/7.70M [00:01<00:00, 6.40MB/s]
+
+Output file downloaded to data/public_subs/goodpjw2008\submission_part1.csv
+Downloading submission_stack.csv to data/public_subs/goodpjw2008
+  0%|          | 0.00/7.70M [00:00<?, ?B/s] 13%|█▎        | 1.00M/7.70M [00:00<00:01, 4.18MB/s] 26%|██▌       | 2.00M/7.70M [00:00<00:00, 6.46MB/s] 52%|█████▏    | 4.00M/7.70M [00:00<00:00, 7.22MB/s] 78%|███████▊  | 6.00M/7.70M [00:00<00:00, 10.3MB/s]100%|██████████| 7.70M/7.70M [00:00<00:00, 9.81MB/s]
+
+Output file downloaded to data/public_subs/goodpjw2008\submission_stack.csv
+Downloading submission_stack_p4.csv to data/public_subs/goodpjw2008
+  0%|          | 0.00/7.70M [00:00<?, ?B/s] 13%|█▎        | 1.00M/7.70M [00:00<00:03, 2.27MB/s] 26%|██▌       | 2.00M/7.70M [00:00<00:01, 3.83MB/s] 52%|█████▏    | 4.00M/7.70M [00:00<00:00, 6.57MB/s] 78%|███████▊  | 6.00M/7.70M [00:00<00:00, 9.13MB/s]100%|██████████| 7.70M/7.70M [00:01<00:00, 10.3MB/s]100%|██████████| 7.70M/7.70M [00:01<00:00, 7.66MB/s]
+
+Output file downloaded to data/public_subs/goodpjw2008\submission_stack_p4.csv
+Kernel log downloaded to data/public_subs/goodpjw2008\s6e12-part-4-265-oof-gentf-bag-lb-0-83956.log 

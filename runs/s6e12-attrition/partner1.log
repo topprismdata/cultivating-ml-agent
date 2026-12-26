@@ -1,0 +1,5 @@
+Downloading submission.csv to data/public_subs/malyshevdanil
+  0%|          | 0.00/7.86M [00:00<?, ?B/s] 13%|█▎        | 1.00M/7.86M [00:00<00:01, 3.84MB/s] 25%|██▌       | 2.00M/7.86M [00:00<00:01, 5.27MB/s] 51%|█████     | 4.00M/7.86M [00:00<00:00, 7.61MB/s] 76%|███████▋  | 6.00M/7.86M [00:00<00:00, 9.60MB/s] 89%|████████▉ | 7.00M/7.86M [00:01<00:00, 7.21MB/s]100%|██████████| 7.86M/7.86M [00:01<00:00, 7.50MB/s]
+
+Output file downloaded to data/public_subs/malyshevdanil\submission.csv
+Kernel log downloaded to data/public_subs/malyshevdanil\s6e12-risk-conditional-attrition-ensemble.log 

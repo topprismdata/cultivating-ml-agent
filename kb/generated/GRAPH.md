@@ -5,46 +5,60 @@
 | type | count |
 |---|---|
 | Authority | 0 |
-| Claim | 7 |
+| Claim | 12 |
 | Competition | 1 |
 | DatasetSnapshot | 2 |
 | Decision | 0 |
-| EvidenceArtifact | 10 |
-| ExperimentPlan | 2 |
-| ExperimentRun | 2 |
+| EvidenceArtifact | 17 |
+| ExperimentPlan | 5 |
+| ExperimentRun | 5 |
 | FeatureSet | 1 |
-| Hypothesis | 0 |
-| LeaderboardSnapshot | 0 |
-| LearningResource | 1 |
-| LiteratureSource | 0 |
+| Hypothesis | 3 |
+| LeaderboardSnapshot | 1 |
+| LearningResource | 2 |
+| LiteratureSource | 5 |
 | MLTask | 1 |
 | MetricDefinition | 2 |
-| MetricResult | 5 |
+| MetricResult | 11 |
 | ModelAsset | 0 |
 | PolicyAsset | 0 |
 | Scope | 2 |
 | Skill | 8 |
-| Submission | 0 |
+| Submission | 3 |
 | ValidationProtocol | 3 |
 
 ## Relations
 
 | type | count |
 |---|---|
-| APPLIES_TO | 16 |
-| DEPENDS_ON | 7 |
-| DERIVED_FROM | 0 |
+| APPLIES_TO | 23 |
+| DEPENDS_ON | 18 |
+| DERIVED_FROM | 2 |
 | EVOLVED_INTO | 0 |
-| MEASURED_UNDER | 4 |
-| PRODUCES | 5 |
+| MEASURED_UNDER | 15 |
+| PRODUCES | 19 |
 | REFUTES | 1 |
 | SUPERSEDES | 0 |
-| SUPPORTS | 10 |
-| YIELDS_KNOWLEDGE | 1 |
+| SUPPORTS | 27 |
+| YIELDS_KNOWLEDGE | 3 |
 
 ## Sample evidence chains
 
-Showing first 3 of 6 default-visible claims
+Showing first 3 of 11 default-visible claims
+
+```text
+CHAIN_STATUS: CHAIN_INCOMPLETE
+CHAIN_SOURCE CLM:s6e12:capacity-no-gain [statement=s6e12 上'加大模型容量（HGB→LGBM 原生类别、更深更多树）'不改变 CV ROC AUC（0.835241→0.835279，+0.00004 < 折间噪声 0.00047）；信号在 ~0.835 饱和，主导杠杆在特征/生成器痕迹侧——与 L1/L2 文献结论一致]
+  <-SUPPORTS-- LIT:s6e12:ajuarez93-writeup [identifier=https://www.ajuarez93.com/competitions/playground-s6e12 verify_state=VERIFIED]
+  <-SUPPORTS-- LIT:s6e12:lucasbnas435-repo [identifier=https://github.com/Lucasbnas435/kaggle-predicting-employee-attrition verify_state=VERIFIED]
+  <-SUPPORTS-- RES:s6e12:r02-cv [evidence_state=AVAILABLE protocol_ref=VAL:s6e12:cv5-stratified value=0.835279]
+  <-PRODUCES-- RUN:s6e12:r02-lgbm [plan_ref=PLAN:s6e12:r02-lgbm run_kind=EXECUTED]
+  <-DEPENDS_ON-- MET:s6e12:roc-auc
+  <-DEPENDS_ON-- PLAN:s6e12:r02-lgbm
+  <-DEPENDS_ON-- VAL:s6e12:cv5-stratified
+  ARTIFACT LIT:s6e12:lucasbnas435-repo [identifier=https://github.com/Lucasbnas435/kaggle-predicting-employee-attrition verify_state=VERIFIED]
+  ARTIFACT LIT:s6e12:ajuarez93-writeup [identifier=https://www.ajuarez93.com/competitions/playground-s6e12 verify_state=VERIFIED]
+```
 
 ```text
 CHAIN_STATUS: CHAIN_COMPLETE
@@ -62,13 +76,8 @@ CHAIN_SOURCE CLM:s6e12:external-origin [statement=S6E12 数据由 uditjain13/emp
 CHAIN_NOTE: 结构完整到达证据工件（sha256 引用）；不代表工件内容已独立核验
 ```
 
-```text
-CHAIN_STATUS: UNSUPPORTED
-CHAIN_SOURCE CLM:s6e12:framework-gaps [statement=S6E12 验证暴露 4 个框架缺口：metrics.get_metric 缺 roc_auc；pandas 3 下 dtype=='object' 类别判别失效；AGENTS.md 为旧口径（19 skills / Obsidian 路径）；submit_to_kaggle 依赖 PATH 上的 kaggle 可执行文件]
-```
-
 ## Contracts
 
 contract_bundle_sha256: 4a46b13ac699b24f41d9dd0f13cbf1d1af0473745d135f959a5cfad99c07a56c
 
-ledger_identity_sha256: 35bd2e11bcc95575a103cb0f602501410286ab9d40a1c51bcb7a5e020afd1d31
+ledger_identity_sha256: f0a6f027922048fbf80abbf4e237042d8936185917eec515beb9c0d0b978d48c
