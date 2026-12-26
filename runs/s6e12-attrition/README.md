@@ -46,6 +46,24 @@ python runs/s6e12-attrition/scripts/record_decision.py   # DecisionTrace dt-a951
 - `FRAMEWORK_GAPS.md` — 验证期发现的框架缺口（G1 metrics 缺 roc_auc / G2 pandas 3 str dtype / G3 AGENTS.md 旧口径 / G4 submit 封装依赖 PATH kaggle）→ Phase 6 输入
   - **处置约定**：该文件已被 `ART:s6e12:framework-gaps` 冻结（sha256 入账），**不要原地修改**（改动会触发 validate HARD `ART_SHA_MISMATCH`；P1 无 ART 的 SUPERSEDES 边，旧 ART 仍按原 sha 校验）。缺口修复状态记录到 `docs/ml-agent-memory/competitions/s6e12.md`；需要新快照时新建文件（如 `FRAMEWORK_GAPS_r2.md`）并用 `kb_commit` 注册**新** ART ID，旧 ART 与其文件保持不动。
 
+## P1 账本已知限制（P2 合同变更时修复）
+
+- `SUB.prediction_artifact_ref` 在 P1 提交后字段冻结，R03/R04 的 SUB 行指向 metrics ART；
+  预测文件本体已注册为 `ART:s6e12:sub-r03` / `sub-r04-stack` / `sub-r04-blend`（SUPPORTS 边连到各自 CLM）。
+- `LRN:s6e12:oof-super-bank.verbatim_path` 指向摘录文件而非逐字捕获（`data/oof_bank/members.csv`，
+  sha 冻结为 `ART:s6e12:bank-manifest`）。
+- `CLM:s6e12:value-te-works` 保持 `SUPPORTED`：P1 锁死 `VERIFIED`（须独立复现）；本仓 R03 复现
+  已通过 `CLM:s6e12:r03-te-glm DERIVED_FROM CLM:s6e12:value-te-works` 记录。
+  `epistemic_status=INDEPENDENTLY_VERIFIED` 升级属 P2 合同变更。
+
+## Partner 文件核验（kernel log，2026-12-26）
+
+- goodpjw2008 part-4：LB 0.83956 属 `submission.csv`（log 原话 "final file -> submission.csv"）；
+  `submission_stack_p4.csv` 从未单独提交——R04 blend 误用了它（只 +0.00002）。
+- malyshevdanil：`submission.csv`（LB 0.83953，见 LIT:lucas 12_public_blend）。
+- 次日计划：partner 为主混合（0.75 partner + 0.25 栈）、双 partner 平均、自研栈差异化
+  （R03 家族多种子 + 自建 value-TE 嵌套栈）。
+
 ## 下一步（R02 候选）
 
 - 与已有 v1 4model rank-blend（CV 0.83597 / LB 0.83717）对齐口径；LB−CV 仅 +0.0015 → 后续改动需超过 ~0.001 才可信
