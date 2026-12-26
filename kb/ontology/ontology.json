@@ -6,53 +6,562 @@
     "identity": "manifest-v1",
     "encoding": "utf-8",
     "newline": "\n",
-    "canonical_json": {"sort_keys": true, "separators": [",", ":"], "ensure_ascii": false},
-    "file_order": ["assets", "domain", "evaluations", "experiments", "knowledge", "learning", "relations"],
+    "canonical_json": {
+      "sort_keys": true,
+      "separators": [
+        ",",
+        ":"
+      ],
+      "ensure_ascii": false
+    },
+    "file_order": [
+      "assets",
+      "domain",
+      "evaluations",
+      "experiments",
+      "knowledge",
+      "learning",
+      "relations"
+    ],
     "identity_formula": "sha256(canonical_json([{path,bytes,sha256} x7 in file_order]))"
   },
   "files": {
-    "assets": ["EvidenceArtifact", "ModelAsset", "PolicyAsset", "Authority"],
-    "domain": ["Competition", "MLTask", "DatasetSnapshot", "FeatureSet", "ValidationProtocol", "MetricDefinition", "Scope"],
-    "evaluations": ["ExperimentRun", "MetricResult", "Submission", "LeaderboardSnapshot"],
-    "experiments": ["ExperimentPlan", "Hypothesis", "Decision"],
-    "knowledge": ["Claim", "Skill", "LiteratureSource"],
-    "learning": ["LearningResource"],
+    "assets": [
+      "EvidenceArtifact",
+      "ModelAsset",
+      "PolicyAsset",
+      "Authority"
+    ],
+    "domain": [
+      "Competition",
+      "MLTask",
+      "DatasetSnapshot",
+      "FeatureSet",
+      "ValidationProtocol",
+      "MetricDefinition",
+      "Scope"
+    ],
+    "evaluations": [
+      "MetricResult",
+      "Submission",
+      "LeaderboardSnapshot"
+    ],
+    "experiments": [
+      "ExperimentRun",
+      "ExperimentPlan",
+      "Hypothesis",
+      "Decision"
+    ],
+    "knowledge": [
+      "Claim",
+      "Skill",
+      "LiteratureSource"
+    ],
+    "learning": [
+      "LearningResource"
+    ],
     "relations": []
   },
   "types": {
-    "Competition": {"prefix": "COMP", "required": ["platform", "namespace", "official_url"], "vocab_fields": {}, "ref_fields": {}},
-    "MLTask": {"prefix": "TASK", "required": ["task_family", "objective"], "vocab_fields": {}, "ref_fields": {}},
-    "DatasetSnapshot": {"prefix": "DATA", "required": ["data_ref", "fingerprint", "freeze_at"], "vocab_fields": {}, "ref_fields": {}},
-    "FeatureSet": {"prefix": "FEAT", "required": ["construction_ref", "columns_digest"], "vocab_fields": {}, "ref_fields": {}},
-    "ValidationProtocol": {"prefix": "VAL", "required": ["split_strategy", "folds", "leakage_guard"], "vocab_fields": {}, "ref_fields": {}},
-    "MetricDefinition": {"prefix": "MET", "required": ["name", "direction", "aggregation", "failure_policy"], "vocab_fields": {}, "ref_fields": {}},
-    "ExperimentPlan": {"prefix": "PLAN", "required": ["ir_ref", "content_hash"], "vocab_fields": {}, "ref_fields": {}},
-    "ExperimentRun": {"prefix": "RUN", "required": ["plan_ref", "run_kind"], "vocab_fields": {"run_kind": "run_kind"}, "ref_fields": {"plan_ref": "ExperimentPlan"}},
-    "EvidenceArtifact": {"prefix": "ART", "required": ["path", "sha256", "role"], "vocab_fields": {}, "ref_fields": {}},
-    "MetricResult": {"prefix": "RES", "required": ["value", "protocol_ref", "pool_id", "direction", "evidence_state"], "vocab_fields": {"evidence_state": "evidence_state"}, "ref_fields": {"protocol_ref": "ValidationProtocol"}},
-    "Submission": {"prefix": "SUB", "required": ["competition_ref", "run_ref", "prediction_artifact_ref", "submission_purpose", "submitted_at"], "vocab_fields": {"submission_purpose": "submission_purpose"}, "ref_fields": {"competition_ref": "Competition", "run_ref": "ExperimentRun", "prediction_artifact_ref": "EvidenceArtifact"}},
-    "LeaderboardSnapshot": {"prefix": "LB", "required": ["competition_ref", "captured_at", "public_or_private", "metric_ref", "score", "evidence_artifact_ref"], "vocab_fields": {}, "ref_fields": {"competition_ref": "Competition", "metric_ref": "MetricDefinition", "evidence_artifact_ref": "EvidenceArtifact"}},
-    "ModelAsset": {"prefix": "MOD", "required": ["format", "weight_ref"], "vocab_fields": {}, "ref_fields": {}},
-    "Claim": {"prefix": "CLM", "required": ["statement", "claim_type", "scope_ref", "limitations", "support_state", "lifecycle_status"], "vocab_fields": {"claim_type": "claim_type", "support_state": "support_state", "lifecycle_status": "lifecycle_status", "epistemic_status": "epistemic_status"}, "ref_fields": {"scope_ref": "Scope"}},
-    "Scope": {"prefix": "SCP", "required": ["applicability", "exclusions"], "vocab_fields": {}, "ref_fields": {}},
-    "Hypothesis": {"prefix": "HYP", "required": ["prediction", "plan_ref"], "vocab_fields": {}, "ref_fields": {"plan_ref": "ExperimentPlan"}},
-    "Decision": {"prefix": "DEC", "required": ["trace_ref", "options_considered"], "vocab_fields": {}, "ref_fields": {}},
-    "Skill": {"prefix": "SKL", "required": ["skill_path", "sha256", "governance_status"], "vocab_fields": {"governance_status": "governance_status", "derivation_type": "derivation_type"}, "ref_fields": {}},
-    "LiteratureSource": {"prefix": "LIT", "required": ["identifier", "title", "verify_state", "independence_group"], "vocab_fields": {"verify_state": "verify_state"}, "ref_fields": {}},
-    "LearningResource": {"prefix": "LRN", "required": ["source_kind", "verbatim_path", "origin", "independence_group"], "vocab_fields": {}, "ref_fields": {}},
-    "PolicyAsset": {"prefix": "POL", "required": ["policy_ref", "sha256", "locked_at"], "vocab_fields": {}, "ref_fields": {}},
-    "Authority": {"prefix": "AUT", "required": ["identity", "role"], "vocab_fields": {}, "ref_fields": {}}
+    "Competition": {
+      "prefix": "COMP",
+      "required": [
+        "platform",
+        "namespace",
+        "official_url"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "MLTask": {
+      "prefix": "TASK",
+      "required": [
+        "task_family",
+        "objective"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "DatasetSnapshot": {
+      "prefix": "DATA",
+      "required": [
+        "data_ref",
+        "fingerprint",
+        "freeze_at"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "FeatureSet": {
+      "prefix": "FEAT",
+      "required": [
+        "construction_ref",
+        "columns_digest"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "ValidationProtocol": {
+      "prefix": "VAL",
+      "required": [
+        "split_strategy",
+        "folds",
+        "leakage_guard"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "MetricDefinition": {
+      "prefix": "MET",
+      "required": [
+        "name",
+        "direction",
+        "aggregation",
+        "failure_policy"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "ExperimentPlan": {
+      "prefix": "PLAN",
+      "required": [
+        "ir_ref",
+        "content_hash"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "ExperimentRun": {
+      "prefix": "RUN",
+      "required": [
+        "plan_ref",
+        "run_kind"
+      ],
+      "vocab_fields": {
+        "run_kind": "run_kind"
+      },
+      "ref_fields": {
+        "plan_ref": "ExperimentPlan"
+      }
+    },
+    "EvidenceArtifact": {
+      "prefix": "ART",
+      "required": [
+        "path",
+        "sha256",
+        "role"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "MetricResult": {
+      "prefix": "RES",
+      "required": [
+        "value",
+        "protocol_ref",
+        "pool_id",
+        "direction",
+        "evidence_state"
+      ],
+      "vocab_fields": {
+        "evidence_state": "evidence_state"
+      },
+      "ref_fields": {
+        "protocol_ref": "ValidationProtocol"
+      }
+    },
+    "Submission": {
+      "prefix": "SUB",
+      "required": [
+        "competition_ref",
+        "run_ref",
+        "prediction_artifact_ref",
+        "submission_purpose",
+        "submitted_at"
+      ],
+      "vocab_fields": {
+        "submission_purpose": "submission_purpose"
+      },
+      "ref_fields": {
+        "competition_ref": "Competition",
+        "run_ref": "ExperimentRun",
+        "prediction_artifact_ref": "EvidenceArtifact"
+      }
+    },
+    "LeaderboardSnapshot": {
+      "prefix": "LB",
+      "required": [
+        "competition_ref",
+        "captured_at",
+        "public_or_private",
+        "metric_ref",
+        "score",
+        "evidence_artifact_ref"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {
+        "competition_ref": "Competition",
+        "metric_ref": "MetricDefinition",
+        "evidence_artifact_ref": "EvidenceArtifact"
+      }
+    },
+    "ModelAsset": {
+      "prefix": "MOD",
+      "required": [
+        "format",
+        "weight_ref"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "Claim": {
+      "prefix": "CLM",
+      "required": [
+        "statement",
+        "claim_type",
+        "scope_ref",
+        "limitations",
+        "support_state",
+        "lifecycle_status"
+      ],
+      "vocab_fields": {
+        "claim_type": "claim_type",
+        "support_state": "support_state",
+        "lifecycle_status": "lifecycle_status",
+        "epistemic_status": "epistemic_status"
+      },
+      "ref_fields": {
+        "scope_ref": "Scope"
+      }
+    },
+    "Scope": {
+      "prefix": "SCP",
+      "required": [
+        "applicability",
+        "exclusions"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "Hypothesis": {
+      "prefix": "HYP",
+      "required": [
+        "prediction",
+        "plan_ref"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {
+        "plan_ref": "ExperimentPlan"
+      }
+    },
+    "Decision": {
+      "prefix": "DEC",
+      "required": [
+        "trace_ref",
+        "options_considered"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "Skill": {
+      "prefix": "SKL",
+      "required": [
+        "skill_path",
+        "sha256",
+        "governance_status"
+      ],
+      "vocab_fields": {
+        "governance_status": "governance_status",
+        "derivation_type": "derivation_type"
+      },
+      "ref_fields": {}
+    },
+    "LiteratureSource": {
+      "prefix": "LIT",
+      "required": [
+        "identifier",
+        "title",
+        "verify_state",
+        "independence_group"
+      ],
+      "vocab_fields": {
+        "verify_state": "verify_state"
+      },
+      "ref_fields": {}
+    },
+    "LearningResource": {
+      "prefix": "LRN",
+      "required": [
+        "source_kind",
+        "verbatim_path",
+        "origin",
+        "independence_group"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "PolicyAsset": {
+      "prefix": "POL",
+      "required": [
+        "policy_ref",
+        "sha256",
+        "locked_at"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    },
+    "Authority": {
+      "prefix": "AUT",
+      "required": [
+        "identity",
+        "role"
+      ],
+      "vocab_fields": {},
+      "ref_fields": {}
+    }
   },
   "relations": {
-    "SUPPORTS": {"endpoints": [["MetricResult", "Claim"], ["EvidenceArtifact", "Claim"], ["LiteratureSource", "Claim"], ["LeaderboardSnapshot", "Claim"], ["Submission", "Claim"], ["ExperimentRun", "Claim"], ["LearningResource", "Claim"]]},
-    "REFUTES": {"endpoints": [["MetricResult", "Claim"], ["EvidenceArtifact", "Claim"], ["LiteratureSource", "Claim"], ["LeaderboardSnapshot", "Claim"], ["ExperimentRun", "Claim"], ["LearningResource", "Claim"]]},
-    "SUPERSEDES": {"endpoints": [["Claim", "Claim"], ["Skill", "Skill"], ["ValidationProtocol", "ValidationProtocol"], ["MetricDefinition", "MetricDefinition"]], "same_type_only": true},
-    "PRODUCES": {"endpoints": [["ExperimentRun", "EvidenceArtifact"], ["ExperimentRun", "MetricResult"], ["ExperimentRun", "ModelAsset"], ["ExperimentPlan", "Hypothesis"], ["Submission", "EvidenceArtifact"], ["Submission", "LeaderboardSnapshot"]]},
-    "DEPENDS_ON": {"endpoints": [["ExperimentRun", "ExperimentPlan"], ["ExperimentRun", "DatasetSnapshot"], ["ExperimentRun", "FeatureSet"], ["ExperimentRun", "ValidationProtocol"], ["ExperimentRun", "MetricDefinition"], ["ExperimentRun", "EvidenceArtifact"], ["ExperimentPlan", "DatasetSnapshot"]]},
-    "YIELDS_KNOWLEDGE": {"endpoints": [["LearningResource", "Claim"], ["LearningResource", "Skill"], ["LiteratureSource", "Claim"], ["LiteratureSource", "Skill"]]},
-    "DERIVED_FROM": {"endpoints": [["Skill", "LiteratureSource"], ["Skill", "LearningResource"], ["Skill", "Claim"], ["Claim", "Claim"], ["Claim", "LiteratureSource"]]},
-    "APPLIES_TO": {"endpoints": [["Claim", "Scope"], ["Claim", "MLTask"], ["Claim", "Competition"], ["Skill", "Scope"], ["Skill", "MLTask"], ["Hypothesis", "MLTask"]]},
-    "MEASURED_UNDER": {"endpoints": [["MetricResult", "ValidationProtocol"], ["MetricResult", "MetricDefinition"], ["LeaderboardSnapshot", "ValidationProtocol"], ["LeaderboardSnapshot", "MetricDefinition"]]},
-    "EVOLVED_INTO": {"endpoints": [["Skill", "Skill"]], "same_type_only": true}
+    "SUPPORTS": {
+      "endpoints": [
+        [
+          "MetricResult",
+          "Claim"
+        ],
+        [
+          "EvidenceArtifact",
+          "Claim"
+        ],
+        [
+          "LiteratureSource",
+          "Claim"
+        ],
+        [
+          "LeaderboardSnapshot",
+          "Claim"
+        ],
+        [
+          "Submission",
+          "Claim"
+        ],
+        [
+          "ExperimentRun",
+          "Claim"
+        ],
+        [
+          "LearningResource",
+          "Claim"
+        ]
+      ]
+    },
+    "REFUTES": {
+      "endpoints": [
+        [
+          "MetricResult",
+          "Claim"
+        ],
+        [
+          "EvidenceArtifact",
+          "Claim"
+        ],
+        [
+          "LiteratureSource",
+          "Claim"
+        ],
+        [
+          "LeaderboardSnapshot",
+          "Claim"
+        ],
+        [
+          "ExperimentRun",
+          "Claim"
+        ],
+        [
+          "LearningResource",
+          "Claim"
+        ]
+      ]
+    },
+    "SUPERSEDES": {
+      "endpoints": [
+        [
+          "Claim",
+          "Claim"
+        ],
+        [
+          "Skill",
+          "Skill"
+        ],
+        [
+          "ValidationProtocol",
+          "ValidationProtocol"
+        ],
+        [
+          "MetricDefinition",
+          "MetricDefinition"
+        ]
+      ],
+      "same_type_only": true
+    },
+    "PRODUCES": {
+      "endpoints": [
+        [
+          "ExperimentRun",
+          "EvidenceArtifact"
+        ],
+        [
+          "ExperimentRun",
+          "MetricResult"
+        ],
+        [
+          "ExperimentRun",
+          "ModelAsset"
+        ],
+        [
+          "ExperimentPlan",
+          "Hypothesis"
+        ],
+        [
+          "Submission",
+          "EvidenceArtifact"
+        ],
+        [
+          "Submission",
+          "LeaderboardSnapshot"
+        ]
+      ]
+    },
+    "DEPENDS_ON": {
+      "endpoints": [
+        [
+          "ExperimentRun",
+          "ExperimentPlan"
+        ],
+        [
+          "ExperimentRun",
+          "DatasetSnapshot"
+        ],
+        [
+          "ExperimentRun",
+          "FeatureSet"
+        ],
+        [
+          "ExperimentRun",
+          "ValidationProtocol"
+        ],
+        [
+          "ExperimentRun",
+          "MetricDefinition"
+        ],
+        [
+          "ExperimentRun",
+          "EvidenceArtifact"
+        ],
+        [
+          "ExperimentPlan",
+          "DatasetSnapshot"
+        ]
+      ]
+    },
+    "YIELDS_KNOWLEDGE": {
+      "endpoints": [
+        [
+          "LearningResource",
+          "Claim"
+        ],
+        [
+          "LearningResource",
+          "Skill"
+        ],
+        [
+          "LiteratureSource",
+          "Claim"
+        ],
+        [
+          "LiteratureSource",
+          "Skill"
+        ]
+      ]
+    },
+    "DERIVED_FROM": {
+      "endpoints": [
+        [
+          "Skill",
+          "LiteratureSource"
+        ],
+        [
+          "Skill",
+          "LearningResource"
+        ],
+        [
+          "Skill",
+          "Claim"
+        ],
+        [
+          "Claim",
+          "Claim"
+        ],
+        [
+          "Claim",
+          "LiteratureSource"
+        ]
+      ]
+    },
+    "APPLIES_TO": {
+      "endpoints": [
+        [
+          "Claim",
+          "Scope"
+        ],
+        [
+          "Claim",
+          "MLTask"
+        ],
+        [
+          "Claim",
+          "Competition"
+        ],
+        [
+          "Skill",
+          "Scope"
+        ],
+        [
+          "Skill",
+          "MLTask"
+        ],
+        [
+          "Hypothesis",
+          "MLTask"
+        ]
+      ]
+    },
+    "MEASURED_UNDER": {
+      "endpoints": [
+        [
+          "MetricResult",
+          "ValidationProtocol"
+        ],
+        [
+          "MetricResult",
+          "MetricDefinition"
+        ],
+        [
+          "LeaderboardSnapshot",
+          "ValidationProtocol"
+        ],
+        [
+          "LeaderboardSnapshot",
+          "MetricDefinition"
+        ]
+      ]
+    },
+    "EVOLVED_INTO": {
+      "endpoints": [
+        [
+          "Skill",
+          "Skill"
+        ]
+      ],
+      "same_type_only": true
+    }
   }
 }
