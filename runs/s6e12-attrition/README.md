@@ -55,6 +55,10 @@ python runs/s6e12-attrition/scripts/record_decision.py   # DecisionTrace dt-a951
 - `CLM:s6e12:value-te-works` 保持 `SUPPORTED`：P1 锁死 `VERIFIED`（须独立复现）；本仓 R03 复现
   已通过 `CLM:s6e12:r03-te-glm DERIVED_FROM CLM:s6e12:value-te-works` 记录。
   `epistemic_status=INDEPENDENTLY_VERIFIED` 升级属 P2 合同变更。
+- 时间戳口径：`SUB:s6e12:r03/r04*.submitted_at` 误贴了本地钟（UTC+8）加 Z 后缀
+  （如 r03 的 "23:00:50Z" 实为 15:00:50Z；LB CSV 文件名里的 15:31:16Z 才是正确口径）。
+  P1 字段冻结无法就地更正；此后所有 receipt/实体时间戳一律由
+  `scripts/kbtime.py::utcnow_iso()` 生成，禁止手抄本地钟。
 
 ## Partner 文件核验（kernel log，2026-12-26）
 
@@ -64,7 +68,7 @@ python runs/s6e12-attrition/scripts/record_decision.py   # DecisionTrace dt-a951
 - 次日计划：partner 为主混合（0.75 partner + 0.25 栈）、双 partner 平均、自研栈差异化
   （R03 家族多种子 + 自建 value-TE 嵌套栈）。
 
-## 下一步（R02 候选）
+## 下一步（R05+ 候选）
 
 - 与已有 v1 4model rank-blend（CV 0.83597 / LB 0.83717）对齐口径；LB−CV 仅 +0.0015 → 后续改动需超过 ~0.001 才可信
 - 特征工程：类别 target/pairwise encoding、数值交互；GBDT 多模型（LightGBM/XGBoost 未安装，需先装）
