@@ -42,6 +42,8 @@ python runs/s6e12-attrition/scripts/record_decision.py   # DecisionTrace dt-a951
 - `outputs/metrics/lb_r01_receipt.json` — Kaggle 提交回执快照（ref 60503667 / publicScore 0.83676）
 - `decisions/dt-a9510f1fe9b2.jsonl` — DecisionTrace 事件链（proposed→approved→executed→evaluated）
 - kb 账本：`CLM:s6e12:r01-baseline`（SUPPORTED，CHAIN_COMPLETE；`python scripts/kb/query.py support CLM:s6e12:r01-baseline`）
+- `scripts/record_kb_gaps.py` → `CLM:s6e12:dataset-properties`（SUPPORTED by eda ART）、`CLM:s6e12:framework-gaps`（UNSUPPORTED，`query claims --unsupported` 可见）
+- `FRAMEWORK_GAPS.md` — 验证期发现的框架缺口（G1 metrics 缺 roc_auc / G2 pandas 3 str dtype / G3 AGENTS.md 旧口径 / G4 submit 封装依赖 PATH kaggle）→ Phase 6 输入
 
 ## 下一步（R02 候选）
 

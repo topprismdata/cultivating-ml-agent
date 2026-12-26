@@ -5,11 +5,11 @@
 | type | count |
 |---|---|
 | Authority | 0 |
-| Claim | 3 |
+| Claim | 5 |
 | Competition | 1 |
 | DatasetSnapshot | 0 |
 | Decision | 0 |
-| EvidenceArtifact | 6 |
+| EvidenceArtifact | 7 |
 | ExperimentPlan | 2 |
 | ExperimentRun | 2 |
 | FeatureSet | 0 |
@@ -31,7 +31,7 @@
 
 | type | count |
 |---|---|
-| APPLIES_TO | 4 |
+| APPLIES_TO | 6 |
 | DEPENDS_ON | 5 |
 | DERIVED_FROM | 0 |
 | EVOLVED_INTO | 0 |
@@ -39,12 +39,25 @@
 | PRODUCES | 5 |
 | REFUTES | 1 |
 | SUPERSEDES | 0 |
-| SUPPORTS | 7 |
+| SUPPORTS | 8 |
 | YIELDS_KNOWLEDGE | 0 |
 
 ## Sample evidence chains
 
-Showing first 3 of 2 default-visible claims
+Showing first 3 of 4 default-visible claims
+
+```text
+CHAIN_STATUS: CHAIN_COMPLETE
+CHAIN_SOURCE CLM:s6e12:dataset-properties [statement=S6E12 数据性质：target attrition 为 'Yes'/'No' 字符串（正例率 0.1779）；pandas 3 下 6 个类别列为 str dtype（非 object）；无缺失、无重复 id、train/test id 无重叠；21 数值 + 6 类别特征]
+  <-SUPPORTS-- ART:s6e12:eda-report [path=runs/s6e12-attrition/outputs/metrics/eda_report.json role=ANALYSIS sha256=8d14187591ab83cbb988df4f7a7404fc31a3232b1a1b9ceac4aa804c0159ed1b]
+  ARTIFACT ART:s6e12:eda-report [path=runs/s6e12-attrition/outputs/metrics/eda_report.json role=ANALYSIS sha256=8d14187591ab83cbb988df4f7a7404fc31a3232b1a1b9ceac4aa804c0159ed1b]
+CHAIN_NOTE: 结构完整到达证据工件（sha256 引用）；不代表工件内容已独立核验
+```
+
+```text
+CHAIN_STATUS: UNSUPPORTED
+CHAIN_SOURCE CLM:s6e12:framework-gaps [statement=S6E12 验证暴露 4 个框架缺口：metrics.get_metric 缺 roc_auc；pandas 3 下 dtype=='object' 类别判别失效；AGENTS.md 为旧口径（19 skills / Obsidian 路径）；submit_to_kaggle 依赖 PATH 上的 kaggle 可执行文件]
+```
 
 ```text
 CHAIN_STATUS: CHAIN_COMPLETE
@@ -64,20 +77,8 @@ CHAIN_SOURCE CLM:s6e12:r01-baseline [statement=S6E12 R01 原始特征 HGB baseli
 CHAIN_NOTE: 结构完整到达证据工件（sha256 引用）；不代表工件内容已独立核验
 ```
 
-```text
-CHAIN_STATUS: CHAIN_COMPLETE
-CHAIN_SOURCE CLM:store-sales:ffill-fix [statement=v1→v3 ffill 修复使 Public LB 从 2.67192 改善至 1.90248（-0.77）]
-  <-SUPPORTS-- ART:store-sales:lesson-doc [path=docs/ml-agent-memory/lessons/store-sales-ffill-fix.md role=LESSON_DOC sha256=c123155c09e2c36302204ce0c3c526d4ae8883038d8923abe81b117a982a4815]
-  <-SUPPORTS-- RES:store-sales:v1 [evidence_state=AVAILABLE protocol_ref=VAL:store-sales:public-lb value=2.67192]
-  <-SUPPORTS-- RES:store-sales:v3 [evidence_state=AVAILABLE protocol_ref=VAL:store-sales:public-lb value=1.90248]
-  <-PRODUCES-- RUN:store-sales:v3 [plan_ref=PLAN:store-sales:v3 run_kind=RECONSTRUCTED]
-  <-DEPENDS_ON-- PLAN:store-sales:v3
-  ARTIFACT ART:store-sales:lesson-doc [path=docs/ml-agent-memory/lessons/store-sales-ffill-fix.md role=LESSON_DOC sha256=c123155c09e2c36302204ce0c3c526d4ae8883038d8923abe81b117a982a4815]
-CHAIN_NOTE: 结构完整到达证据工件（sha256 引用）；不代表工件内容已独立核验
-```
-
 ## Contracts
 
 contract_bundle_sha256: 4a46b13ac699b24f41d9dd0f13cbf1d1af0473745d135f959a5cfad99c07a56c
 
-ledger_identity_sha256: daa1c14ab426010f244d83b471ae6962f593f88da900b1545158bb2e6cf7997c
+ledger_identity_sha256: 8a7dbb3adff4243db424162fba68aaaadc3ab064a08fa70c846fa702b4f5332b

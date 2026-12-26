@@ -1,3 +1,5 @@
+{"from":"CLM:s6e12:dataset-properties","to":"SCP:s6e12:attrition-tabular","type":"APPLIES_TO"}
+{"from":"CLM:s6e12:framework-gaps","to":"SCP:s6e12:attrition-tabular","type":"APPLIES_TO"}
 {"from":"CLM:s6e12:r01-baseline","to":"COMP:s6e12:kaggle","type":"APPLIES_TO"}
 {"from":"CLM:s6e12:r01-baseline","to":"SCP:s6e12:attrition-tabular","type":"APPLIES_TO"}
 {"from":"CLM:s6e12:r01-baseline","to":"TASK:s6e12:attrition","type":"APPLIES_TO"}
@@ -17,6 +19,7 @@
 {"from":"RUN:s6e12:r01-baseline","to":"RES:s6e12:r01-lb","type":"PRODUCES"}
 {"from":"RUN:store-sales:v3","to":"RES:store-sales:v3","type":"PRODUCES"}
 {"from":"RES:store-sales:v2","to":"CLM:store-sales:zero-fill","type":"REFUTES"}
+{"from":"ART:s6e12:eda-report","to":"CLM:s6e12:dataset-properties","type":"SUPPORTS"}
 {"from":"ART:s6e12:lb-receipt-r01","to":"CLM:s6e12:r01-baseline","type":"SUPPORTS"}
 {"from":"ART:s6e12:metrics-r01","to":"CLM:s6e12:r01-baseline","type":"SUPPORTS"}
 {"from":"ART:store-sales:lesson-doc","to":"CLM:store-sales:ffill-fix","type":"SUPPORTS"}

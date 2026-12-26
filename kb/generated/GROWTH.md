@@ -2,5 +2,5 @@
 
 | doc | entities |
 |---|---|
-| s6e12 | 16 |
+| s6e12 | 19 |
 | store-sales | 11 |
