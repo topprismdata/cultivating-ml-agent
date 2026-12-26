@@ -2853,19 +2853,19 @@ python -m pytest tests/ -q                # 全仓绿（含既有套件）
 
 ## Phase 1 Release Gate（执行完 T10 后逐项勾，GPT PLAN-R1 I07）
 
-- [ ] P−1 五合同冻结且互引一致（ontology/state-vocab/kernel-contracts/belief-weights/f2r-protocol）
-- [ ] validate 对真实账本 HARD = 0
-- [ ] 事务故障注入测试全过（中断恢复/丢弃/幂等）
-- [ ] ART 不可变约束生效（ART_IDENTITY_CONFLICT 测试过）
-- [ ] 结构性引用全闭合（REF_* 测试过）
-- [ ] 状态转换与证据准入一致（admission 测试过）
-- [ ] 历史状态变更可追溯（--history 测试过）
-- [ ] 端到端证据链到达 ART（CHAIN_COMPLETE）
-- [ ] 独立构造同序账本 identity SHA 一致（order-independence 测试过）
-- [ ] 真实种子来源独立可复核（seed 脚本独立于夹具）
-- [ ] **R3-01**：失效锁安全回收（死进程锁回收/活锁不抢占/损坏锁 fail-closed）+ 独立子进程崩溃恢复（锁遗留、swap 中途 os._exit）测试通过
-- [ ] **R3-02**：ART 可取得性（合法格式但文件缺失的负对照被拒）+ git revision 不可变对象与 sha256 一致性校验测试通过
-- [ ] 现有 ExperimentIR / DecisionTrace / governance 测试无回归（`python -m pytest tests/ -q` 全绿）
+- [x] P−1 五合同冻结且互引一致（ontology/state-vocab/kernel-contracts/belief-weights/f2r-protocol）— tests/test_kb_{state_vocab,ontology,contracts}.py
+- [x] validate 对真实账本 HARD = 0 — `python scripts/kb/validate.py` → OK 11 entities 7 relations
+- [x] 事务故障注入测试全过（中断恢复/丢弃/幂等）— tests/test_kb_commit_persistence.py 9 passed
+- [x] ART 不可变约束生效（ART_IDENTITY_CONFLICT 测试过）— tests/test_kb_commit_semantics.py
+- [x] 结构性引用全闭合（REF_* 测试过）— tests/test_kb_validate.py
+- [x] 状态转换与证据准入一致（admission 测试过）— tests/test_kb_commit_semantics.py 12 passed
+- [x] 历史状态变更可追溯（--history 测试过）— tests/test_kb_query.py
+- [x] 端到端证据链到达 ART（CHAIN_COMPLETE）— `python scripts/kb/query.py support CLM:store-sales:ffill-fix` + CHAIN_NOTE
+- [x] 独立构造同序账本 identity SHA 一致（order-independence 测试过）— test_kb_ledger.py（serialize 规范化身份）
+- [x] 真实种子来源独立可复核（seed 脚本独立于夹具）— scripts/kb/seed_store_sales.py
+- [x] **R3-01**：失效锁安全回收（死进程锁回收/活锁不抢占/损坏锁 fail-closed）+ 独立子进程崩溃恢复（锁遗留、swap 中途 os._exit）测试通过 — test_kb_ledger.py（3 测）+ test_kb_commit_persistence.py::test_subprocess_crash_mid_swap_recovers
+- [x] **R3-02**：ART 可取得性（合法格式但文件缺失的负对照被拒）+ git revision 不可变对象与 sha256 一致性校验测试通过 — test_kb_commit_semantics.py（2 测）+ test_kb_validate.py（2 测）+ test_kb_seed_real.py
+- [x] 现有 ExperimentIR / DecisionTrace / governance 测试无回归（`python -m pytest tests/ -q` 全绿）— 289 passed, 7 skipped（与基线同）
 
 ## 后续计划（不变，逐期另文）
 
