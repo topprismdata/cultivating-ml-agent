@@ -1,0 +1,2 @@
+{"content_hash":"unrecorded","id":"PLAN:store-sales:v3","ir_ref":"unrecorded-pre-v0.11","type":"ExperimentPlan"}
+{"id":"RUN:store-sales:v3","plan_ref":"PLAN:store-sales:v3","run_kind":"RECONSTRUCTED","type":"ExperimentRun"}

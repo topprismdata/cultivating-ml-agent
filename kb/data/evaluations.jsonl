@@ -1,0 +1,3 @@
+{"direction":"minimize","evidence_state":"AVAILABLE","id":"RES:store-sales:v1","pool_id":"public-lb-2024","protocol_ref":"VAL:store-sales:public-lb","type":"MetricResult","value":"2.67192"}
+{"direction":"minimize","evidence_state":"AVAILABLE","id":"RES:store-sales:v2","pool_id":"public-lb-2024","protocol_ref":"VAL:store-sales:public-lb","type":"MetricResult","value":"2.83107"}
+{"direction":"minimize","evidence_state":"AVAILABLE","id":"RES:store-sales:v3","pool_id":"public-lb-2024","protocol_ref":"VAL:store-sales:public-lb","type":"MetricResult","value":"1.90248"}

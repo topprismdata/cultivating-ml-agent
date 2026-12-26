@@ -1,0 +1,7 @@
+{"from":"CLM:store-sales:ffill-fix","to":"SCP:store-sales:ffill-fix","type":"APPLIES_TO"}
+{"from":"RUN:store-sales:v3","to":"PLAN:store-sales:v3","type":"DEPENDS_ON"}
+{"from":"RUN:store-sales:v3","to":"RES:store-sales:v3","type":"PRODUCES"}
+{"from":"RES:store-sales:v2","to":"CLM:store-sales:zero-fill","type":"REFUTES"}
+{"from":"ART:store-sales:lesson-doc","to":"CLM:store-sales:ffill-fix","type":"SUPPORTS"}
+{"from":"RES:store-sales:v1","to":"CLM:store-sales:ffill-fix","type":"SUPPORTS"}
+{"from":"RES:store-sales:v3","to":"CLM:store-sales:ffill-fix","type":"SUPPORTS"}

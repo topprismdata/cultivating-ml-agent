@@ -1,0 +1,3 @@
+{"aggregation":"mean","direction":"minimize","failure_policy":"error","id":"MET:store-sales:rmsle","name":"RMSLE","type":"MetricDefinition"}
+{"applicability":"Kaggle 时序竞赛的 lag 特征管线","exclusions":"非时序表格任务；test 集无滞后真值的场景","id":"SCP:store-sales:ffill-fix","type":"Scope"}
+{"folds":"1","id":"VAL:store-sales:public-lb","leakage_guard":"Kaggle LB 为唯一真值来源","split_strategy":"official_public_lb","type":"ValidationProtocol"}
