@@ -1,0 +1,13 @@
+{
+  "profile": "ML_BELIEF_V0_UNCALIBRATED",
+  "status": "UNCALIBRATED",
+  "frozen_at": "2026-12-26",
+  "type_weights": {"MetricResult": 1.0, "LeaderboardSnapshot": 0.75, "Submission": 0.75, "EvidenceArtifact": 0.5, "ExperimentRun": 0.5, "LiteratureSource": 0.5, "LearningResource": 0.25},
+  "verified_source_discount": 0.5,
+  "prior_pseudo_count": 1.0,
+  "w_max": 4.0,
+  "humility_floor_u": 0.2,
+  "base_rate_a": 0.5,
+  "independence_group_dedup": true,
+  "note": "权重为工程判断而非本域标定值；标定五步完成前 belief 分数不得解释为校准概率。u>=0.2 是模型保留的最低不确定性质量，不是真实错误概率下界。"
+}
