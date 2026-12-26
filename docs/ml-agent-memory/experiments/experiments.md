@@ -121,6 +121,17 @@ timestamp: 2026-06-15T10:05:55Z
 
 ---
 
+## S6E12 — Predicting Employee Attrition（框架验证 run）
+
+### R01_baseline
+- **CV/LB**: 0.835241 ±0.000456 / 0.83676（LB−CV +0.00152）
+- **做法**: HistGradientBoosting 原始特征（21 数值 + 6 类别 one-hot = 68 维），5 折分层 StratifiedKFold(s42)，test 取 5 折均值
+- **诊断**: 无缺失/无泄漏/无 ID 重叠的干净表格数据；evaluation_gate 通过（baseline 0.5）；evaluation_gate 无过拟合信号（CV std 0.0005）
+- **关键洞察**: `hgb_raw_baseline_s6e12_0.8352`
+- **标签**: s6e12, tabular, baseline, framework-validation
+- **框架产物**: IR 750a8220（六门 pass）→ RUN → RES(cv/lb) → CLM:s6e12:r01-baseline（CHAIN_COMPLETE）→ DecisionTrace dt-a9510f1fe9b2
+
+
 ## 跨竞赛模式
 
 ### pairwise_target_encoding
@@ -146,4 +157,4 @@ timestamp: 2026-06-15T10:05:55Z
 - 原则集: [16 条 Layer 3 原则](../16-principles.md)
 - 案例: [s6e5 — F1 停车预测](../competitions/s6e5.md) | [s6e4 — 灌溉预测](../competitions/s6e4.md)
 
-更新: 2026-05-24 | 实验数: 28
+更新: 2026-12-26 | 实验数: 29

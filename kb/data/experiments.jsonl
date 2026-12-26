@@ -1,2 +1,4 @@
+{"content_hash":"750a82208119697f5c3d96d322faad7b76014a67947011159955f4b5c678acc0","id":"PLAN:s6e12:r01-baseline","ir_ref":"runs/s6e12-attrition/ir/exp-r01-baseline.json","type":"ExperimentPlan"}
 {"content_hash":"unrecorded","id":"PLAN:store-sales:v3","ir_ref":"unrecorded-pre-v0.11","type":"ExperimentPlan"}
+{"id":"RUN:s6e12:r01-baseline","plan_ref":"PLAN:s6e12:r01-baseline","run_kind":"EXECUTED","type":"ExperimentRun"}
 {"id":"RUN:store-sales:v3","plan_ref":"PLAN:store-sales:v3","run_kind":"RECONSTRUCTED","type":"ExperimentRun"}

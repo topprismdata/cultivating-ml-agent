@@ -1,0 +1,50 @@
+# S6E12 — Predicting Employee Attrition（框架验证 run）
+
+Kaggle Playground Series S6E12，截止 **2026-12-31 23:59 UTC**；指标 **ROC AUC**；目标 `attrition`（Yes=1，正例率 17.79%）。
+本目录是 **cultivating-ml-agent 框架的首次端到端验证**：ExperimentIR → RUN → RES(CV/LB) → Claim（kb 账本）→ DecisionTrace。
+
+## 数据（`data/raw/`，gitignored）
+
+- train.csv 699,689 × 29（21 数值 + 6 类别 + id + attrition）
+- test.csv 299,867 × 28；sample_submission.csv 299,867（常数 0.177918）
+- 无缺失；无重复 id；train/test id 无重叠；类别基数 3–25
+- 下载：`python -m kaggle competitions download -c playground-series-s6e12 -p data/raw`
+
+## 结果
+
+| 运行 | CV ROC AUC (5 折分层 s42) | public LB | LB−CV | 备注 |
+|---|---|---|---|---|
+| R01_baseline | **0.835241 ± 0.000456**（OOF 0.835234） | **0.83676** | +0.00152 | HGB 原始特征（68 维 one-hot） |
+
+模型：`HistGradientBoostingClassifier(max_iter=300, learning_rate=0.06, max_leaf_nodes=31, min_samples_leaf=50, l2_regularization=1.0, early_stopping=False, random_state=42)`，5 折 `StratifiedKFold(shuffle=True, random_state=42)`，test 概率为 5 折均值。evaluation_gate 通过（baseline 0.5）。
+提交：ref `60503667`（`submission_r01_baseline.csv`）；当日额度剩 3/10。
+已知先前提交：`60472702` v1 4model rank-blend CV 0.83597 / LB 0.83717（来源：提交记录，未纳入本次对比）。
+
+## 复现
+
+```bash
+# repo root = C:/Users/ghb/cultivating-ml-agent
+python runs/s6e12-attrition/scripts/eda.py
+python runs/s6e12-attrition/scripts/build_r01_ir.py      # ExperimentIR + 六门校验（内容哈希 750a8220…）
+python runs/s6e12-attrition/scripts/run_r01_baseline.py  # ~153s；产出 outputs/{submissions,oof,metrics}
+python -m kaggle competitions submit -c playground-series-s6e12 \
+  -f runs/s6e12-attrition/outputs/submissions/submission_r01_baseline.csv -m "R01 baseline HGB raw features CV 0.8352"
+python runs/s6e12-attrition/scripts/record_kb.py         # kb 账本登记（CLM:s6e12:r01-baseline, CHAIN_COMPLETE）
+python runs/s6e12-attrition/scripts/record_decision.py   # DecisionTrace dt-a9510f1fe9b2 (evaluated)
+```
+
+## 产物索引
+
+- `config.yaml` — 竞赛配置（框架 CompetitionConfig）
+- `scripts/eda.py` → `outputs/metrics/eda_report.json`
+- `scripts/build_r01_ir.py` → `ir/exp-r01-baseline.json`（content_hash 750a8220…，六门：G1 n/a，G2–G6 pass）
+- `scripts/run_r01_baseline.py` → `outputs/metrics/metrics_R01_baseline.json`、`outputs/oof/oof_R01_baseline.csv`、`outputs/submissions/submission_r01_baseline.csv`
+- `outputs/metrics/lb_r01_receipt.json` — Kaggle 提交回执快照（ref 60503667 / publicScore 0.83676）
+- `decisions/dt-a9510f1fe9b2.jsonl` — DecisionTrace 事件链（proposed→approved→executed→evaluated）
+- kb 账本：`CLM:s6e12:r01-baseline`（SUPPORTED，CHAIN_COMPLETE；`python scripts/kb/query.py support CLM:s6e12:r01-baseline`）
+
+## 下一步（R02 候选）
+
+- 与已有 v1 4model rank-blend（CV 0.83597 / LB 0.83717）对齐口径；LB−CV 仅 +0.0015 → 后续改动需超过 ~0.001 才可信
+- 特征工程：类别 target/pairwise encoding、数值交互；GBDT 多模型（LightGBM/XGBoost 未安装，需先装）
+- 提交额度：今日剩 3/10（playground max 10/day）

@@ -1,0 +1,45 @@
+# Competition Configuration — Kaggle Playground Series S6E12
+# Predicting Employee Attrition (tabular binary classification, ROC AUC)
+# Source: https://www.kaggle.com/competitions/playground-series-s6e12
+
+competition:
+  name: "Predicting Employee Attrition"
+  slug: "playground-series-s6e12"
+  url: "https://www.kaggle.com/competitions/playground-series-s6e12"
+  task_type: "tabular"
+  metric: "roc_auc"
+  metric_direction: "maximize"
+
+data:
+  train_file: "train.csv"
+  test_file: "test.csv"
+  sample_submission: "sample_submission.csv"
+  target_col: "attrition"
+  id_col: "id"
+  submission_format: "csv"
+
+training:
+  strategy: "stratified"
+  n_folds: 5
+
+experiment:
+  random_state: 42
+  n_seeds: 1
+
+mlflow:
+  experiment_name: "s6e12-attrition"
+  tracking_uri: "sqlite:///mlflow.db"
+
+submission:
+  max_per_day: 10
+  validate_before_submit: true
+
+# R01 baseline model parameters (sklearn HistGradientBoosting; LightGBM not installed)
+# Filled by scripts/run_r01_baseline.py — kept here as the single source for overrides.
+r01:
+  model: "hist_gradient_boosting"
+  max_iter: 300
+  learning_rate: 0.06
+  max_leaf_nodes: 31
+  min_samples_leaf: 50
+  l2_regularization: 1.0

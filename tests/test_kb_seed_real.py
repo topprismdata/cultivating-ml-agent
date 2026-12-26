@@ -28,4 +28,7 @@ def test_real_seed_chain_complete_and_clean():
     assert len(rev) == 40 and all(c in "0123456789abcdef" for c in rev)
     chain = query.support_chain(ldg, "CLM:store-sales:ffill-fix")
     assert chain[0] == "CHAIN_STATUS: CHAIN_COMPLETE"
-    assert query.default_visible_claim_ids(ldg) == ["CLM:store-sales:ffill-fix"]
+    # 真实账本会随框架使用持续增长：只断言该 claim 的可见性规则，不锁死全量集合
+    visible = query.default_visible_claim_ids(ldg)
+    assert "CLM:store-sales:ffill-fix" in visible
+    assert "CLM:store-sales:zero-fill" not in visible  # RETRACTED + REFUTED
