@@ -1,4 +1,9 @@
+{"id":"HYP:s6e12:r02-lgbm","plan_ref":"PLAN:s6e12:r02-lgbm","prediction":"LightGBM 原生类别 + 早停（lr 0.03 / 63 leaves / <=3000 trees）在当前特征上相对 R01 HGB 0.835241 提升 CV ROC AUC（预期 +0.005~0.010）","rationale":"KB 锚点：CLM:s6e12:signal-features（5 连续信号 + work_mode 显著，适合深度树交互）；SKL:s6e12:catboost-first-tabular（原生类别 GBDT 在小/中表数据上更强）；SKL:s6e12:feature-engineering-saturation-detection（R01 容量受限，先加模型容量而非 FE）","type":"Hypothesis"}
+{"id":"HYP:s6e12:r03-te-glm","plan_ref":"PLAN:s6e12:r03-te-glm","prediction":"value-level 嵌套 TE + frequency/digit 特征 + LR-init LGBM(6叶) + XGB(d3) 的 logit 混合将 OOF ROC AUC 提升至 ≥0.8360（R02 0.835279，预期 +0.0008~0.0014）","rationale":"LIT:s6e12:ajuarez93-writeup v3/v4（OOF 0.83628/0.83638）与 LIT:s6e12:lucasbnas435-repo GLM-start LGBM 0.83670 一致：本数据信号主要加性、值级 TE+浅树是主导杠杆；R02 已证伪'纯加容量'路径","type":"Hypothesis"}
 {"content_hash":"750a82208119697f5c3d96d322faad7b76014a67947011159955f4b5c678acc0","id":"PLAN:s6e12:r01-baseline","ir_ref":"runs/s6e12-attrition/ir/exp-r01-baseline.json","type":"ExperimentPlan"}
+{"content_hash":"61103779b8c1a19a45dcde241ecbe7f5c7d1a59c93c21d36dbf0f39100b107e7","id":"PLAN:s6e12:r02-lgbm","ir_ref":"runs/s6e12-attrition/ir/exp-r02-lgbm.json","type":"ExperimentPlan"}
+{"content_hash":"52e3ffe0c58044439384540c119132c7d5a47e8db7520b9502e0fbb8046418f7","id":"PLAN:s6e12:r03-te-glm","ir_ref":"runs/s6e12-attrition/ir/exp-r03-te-glm.json","type":"ExperimentPlan"}
 {"content_hash":"unrecorded","id":"PLAN:store-sales:v3","ir_ref":"unrecorded-pre-v0.11","type":"ExperimentPlan"}
 {"id":"RUN:s6e12:r01-baseline","plan_ref":"PLAN:s6e12:r01-baseline","run_kind":"EXECUTED","type":"ExperimentRun"}
+{"code_revision":"b0f8bd0ee554","finished_at":"2026-12-26T14:44:45Z","id":"RUN:s6e12:r02-lgbm","plan_ref":"PLAN:s6e12:r02-lgbm","run_kind":"EXECUTED","started_at":"2026-12-26T14:41:26Z","type":"ExperimentRun"}
 {"id":"RUN:store-sales:v3","plan_ref":"PLAN:store-sales:v3","run_kind":"RECONSTRUCTED","type":"ExperimentRun"}

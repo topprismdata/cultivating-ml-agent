@@ -1,0 +1,46 @@
+{
+  "run": "R02_lgbm",
+  "competition": "playground-series-s6e12",
+  "metric": "roc_auc",
+  "metric_direction": "maximize",
+  "smoke": false,
+  "params": {
+    "objective": "binary",
+    "learning_rate": 0.03,
+    "num_leaves": 63,
+    "min_child_samples": 50,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 1,
+    "n_estimators": 3000,
+    "random_state": 42,
+    "n_jobs": -1,
+    "verbosity": -1
+  },
+  "n_folds": 5,
+  "fold_auc": [
+    0.835245,
+    0.835693,
+    0.834464,
+    0.835772,
+    0.83522
+  ],
+  "best_iters": [
+    464,
+    540,
+    562,
+    528,
+    373
+  ],
+  "cv_mean": 0.835279,
+  "cv_std": 0.000465,
+  "oof_auc": 0.835272,
+  "baseline_cv": 0.835241,
+  "train_rows": 699689,
+  "test_rows": 299867,
+  "elapsed_sec": 179.1,
+  "artifacts": {
+    "submission": "outputs\\submissions\\submission_r02_lgbm.csv",
+    "oof": "outputs\\oof\\oof_R02_lgbm.csv"
+  }
+}

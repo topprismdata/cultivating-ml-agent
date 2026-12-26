@@ -1,5 +1,6 @@
 {"direction":"maximize","evidence_state":"AVAILABLE","id":"RES:s6e12:r01-cv","pool_id":"cv5-stratified-s42","protocol_ref":"VAL:s6e12:cv5-stratified","std":"0.000456","type":"MetricResult","value":"0.835241"}
 {"direction":"maximize","evidence_state":"AVAILABLE","id":"RES:s6e12:r01-lb","pool_id":"kaggle-public-s6e12","protocol_ref":"VAL:s6e12:public-lb","type":"MetricResult","value":"0.83676"}
+{"best_iters":[464,540,562,528,373],"direction":"maximize","evidence_state":"AVAILABLE","id":"RES:s6e12:r02-cv","metric_ref":"MET:s6e12:roc-auc","n_folds":5,"per_fold":[0.835245,0.835693,0.834464,0.835772,0.83522],"pool_id":"cv5-stratified-s42","protocol_ref":"VAL:s6e12:cv5-stratified","std":0.000465,"type":"MetricResult","value":0.835279}
 {"direction":"minimize","evidence_state":"AVAILABLE","id":"RES:store-sales:v1","pool_id":"public-lb-2024","protocol_ref":"VAL:store-sales:public-lb","type":"MetricResult","value":"2.67192"}
 {"direction":"minimize","evidence_state":"AVAILABLE","id":"RES:store-sales:v2","pool_id":"public-lb-2024","protocol_ref":"VAL:store-sales:public-lb","type":"MetricResult","value":"2.83107"}
 {"direction":"minimize","evidence_state":"AVAILABLE","id":"RES:store-sales:v3","pool_id":"public-lb-2024","protocol_ref":"VAL:store-sales:public-lb","type":"MetricResult","value":"1.90248"}

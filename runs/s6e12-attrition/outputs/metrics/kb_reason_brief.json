@@ -1,0 +1,127 @@
+{
+  "scope": "SCP:s6e12:attrition-tabular",
+  "task": "TASK:s6e12:attrition",
+  "ledger_identity_sha": "35bd2e11bcc95575a103cb0f602501410286ab9d40a1c51bcb7a5e020afd1d31",
+  "claims": [
+    {
+      "id": "CLM:s6e12:dataset-properties",
+      "claim_type": "DATA_PROPERTY_CLAIM",
+      "support_state": "SUPPORTED",
+      "lifecycle_status": "ACTIVE",
+      "statement": "S6E12 数据性质：target attrition 为 'Yes'/'No' 字符串（正例率 0.1779）；pandas 3 下 6 个类别列为 str dtype（非 object）；无缺失、无重复 id、train/test id 无重叠；21 数值 + 6 类别特征",
+      "limitations": "仅基于 train/test/sample 三文件；pandas 版本 3.1.2",
+      "chain_status": "CHAIN_COMPLETE",
+      "supported_by": [
+        "ART:s6e12:eda-report"
+      ]
+    },
+    {
+      "id": "CLM:s6e12:external-origin",
+      "claim_type": "DATA_PROPERTY_CLAIM",
+      "support_state": "SUPPORTED",
+      "lifecycle_status": "ACTIVE",
+      "statement": "S6E12 数据由 uditjain13/employee-attrition-and-hr-analytics-2026 合成（特征分布接近但不完全相同）；原始数据 ~700KB 单 csv，可作为外部样本/先验候选来源，需先核对分布差异",
+      "limitations": "来源为比赛页 data-description 与数据集元信息；原始数据尚未下载/核验",
+      "chain_status": "CHAIN_COMPLETE",
+      "supported_by": [
+        "ART:s6e12:original-dataset-doc"
+      ]
+    },
+    {
+      "id": "CLM:s6e12:framework-gaps",
+      "claim_type": "MECHANISM_CLAIM",
+      "support_state": "UNSUPPORTED",
+      "lifecycle_status": "ACTIVE",
+      "statement": "S6E12 验证暴露 4 个框架缺口：metrics.get_metric 缺 roc_auc；pandas 3 下 dtype=='object' 类别判别失效；AGENTS.md 为旧口径（19 skills / Obsidian 路径）；submit_to_kaggle 依赖 PATH 上的 kaggle 可执行文件",
+      "limitations": "来源为本次 run 的源码检视与实测（FRAMEWORK_GAPS.md）；尚未经修复后复验，保持 UNSUPPORTED",
+      "chain_status": "UNSUPPORTED",
+      "supported_by": []
+    },
+    {
+      "id": "CLM:s6e12:r01-baseline",
+      "claim_type": "PERFORMANCE_CLAIM",
+      "support_state": "SUPPORTED",
+      "lifecycle_status": "ACTIVE",
+      "statement": "S6E12 R01 原始特征 HGB baseline：5 折分层 CV ROC AUC 0.835241±0.000456，public LB 0.83676（LB-CV 差 +0.00152）",
+      "limitations": "单模型无特征工程基线；public LB 为子集估计；已有 v1 4model rank-blend 提交 LB 0.83717 未纳入对比；未做特征重要性/消融",
+      "chain_status": "CHAIN_COMPLETE",
+      "supported_by": [
+        "ART:s6e12:lb-receipt-r01",
+        "ART:s6e12:metrics-r01",
+        "RES:s6e12:r01-cv",
+        "RES:s6e12:r01-lb"
+      ]
+    },
+    {
+      "id": "CLM:s6e12:signal-features",
+      "claim_type": "DATA_PROPERTY_CLAIM",
+      "support_state": "SUPPORTED",
+      "lifecycle_status": "ACTIVE",
+      "statement": "S6E12 特征-目标信号：engagement_score(−0.379)/burnout_score(+0.377)/manager_support_score(−0.291)/work_life_balance_score(−0.250)/overtime_hours_per_week(+0.241) 为主导数值信号；类别仅 work_mode 有显著边际差异（Onsite 0.238 / Hybrid 0.171 / Remote 0.113，spread 0.125）；train/test 同分布；无重复特征行、无 train-test 重叠",
+      "limitations": "仅边际相关/边际分组率，未含特征交互；基于全量 train 699,689 行",
+      "chain_status": "CHAIN_COMPLETE",
+      "supported_by": [
+        "ART:s6e12:eda-signal"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "id": "SKL:s6e12:catboost-first-tabular",
+      "skill_path": "skills/examples/catboost-first-tabular/SKILL.md",
+      "governance_status": "SOPCandidate"
+    },
+    {
+      "id": "SKL:s6e12:cv-lb-gap-acknowledgment",
+      "skill_path": "skills/examples/cv-lb-gap-acknowledgment/SKILL.md",
+      "governance_status": "SOPCandidate"
+    },
+    {
+      "id": "SKL:s6e12:ensemble-model-correlation-trap",
+      "skill_path": "skills/examples/ensemble-model-correlation-trap/SKILL.md",
+      "governance_status": "SOPCandidate"
+    },
+    {
+      "id": "SKL:s6e12:feature-engineering-saturation-detection",
+      "skill_path": "skills/examples/feature-engineering-saturation-detection/SKILL.md",
+      "governance_status": "SOPCandidate"
+    },
+    {
+      "id": "SKL:s6e12:kaggle-oof-lb-validation-protocol",
+      "skill_path": "skills/examples/kaggle-oof-lb-validation-protocol/SKILL.md",
+      "governance_status": "SOPCandidate"
+    },
+    {
+      "id": "SKL:s6e12:kaggle-optimal-blending",
+      "skill_path": "skills/examples/kaggle-optimal-blending/SKILL.md",
+      "governance_status": "SOPCandidate"
+    },
+    {
+      "id": "SKL:s6e12:model-ensemble",
+      "skill_path": "skills/examples/model-ensemble/SKILL.md",
+      "governance_status": "SOPCandidate"
+    },
+    {
+      "id": "SKL:s6e12:tabular-polynomial-features",
+      "skill_path": "skills/examples/tabular-polynomial-features/SKILL.md",
+      "governance_status": "SOPCandidate"
+    }
+  ],
+  "hypotheses": [],
+  "runs": [
+    {
+      "id": "RUN:s6e12:r01-baseline",
+      "run_kind": "EXECUTED",
+      "produces": [
+        "ART:s6e12:lb-receipt-r01",
+        "ART:s6e12:metrics-r01",
+        "RES:s6e12:r01-cv",
+        "RES:s6e12:r01-lb"
+      ]
+    }
+  ],
+  "unsupported_claims": [
+    "CLM:s6e12:framework-gaps"
+  ],
+  "queue_rule": "R1: hypotheses must anchor on >=1 SKL/CLM/LRN; R2/R3/R4 are gates (ONTOLOGY.md §4)"
+}

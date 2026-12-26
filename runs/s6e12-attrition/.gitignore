@@ -6,3 +6,4 @@ mlflow.db
 __pycache__/
 *.pyc
 logs/
+runs/s6e12-attrition/*.log
