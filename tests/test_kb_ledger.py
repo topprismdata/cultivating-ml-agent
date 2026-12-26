@@ -1,5 +1,6 @@
 """tests/test_kb_ledger.py"""
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -161,6 +162,60 @@ def test_live_lock_is_not_stolen(tmp_path, monkeypatch):
             assert False, "expected LOCK_TIMEOUT"
         except ledger.LedgerError as e:
             assert "LOCK_TIMEOUT" in str(e)
+
+
+def test_reclaim_never_removes_lock_that_changed_owner(tmp_path):
+    """P1-FINAL-01：判定 stale 到 rename 之间锁被换属主 → 不得删除/吞掉新锁。"""
+    import json
+    d = scaffold(tmp_path)
+    lf = d / ".lock"
+    dead_bytes = json.dumps({"pid": 999999, "started": "1"}).encode("utf-8")
+    live_bytes = json.dumps({"pid": os.getpid(), "started": ledger._proc_start_token(os.getpid())}).encode("utf-8")
+    # 模拟：判定时是 dead 内容，真正 rename 前被另一进程换成存活锁
+    lf.write_bytes(live_bytes)
+    reclaimed = ledger._reclaim_stale_lock(lf, dead_bytes)
+    assert reclaimed is False
+    assert lf.exists() and lf.read_bytes() == live_bytes  # 新属主的锁必须完好
+    assert not list(d.glob(".lock.stale-*"))  # 无残留
+
+
+def test_concurrent_stale_lock_reclaim_is_mutually_exclusive(tmp_path):
+    """两个以上独立进程同时回收同一失效锁并持锁：互斥始终成立（无 START/START 重叠）。"""
+    import subprocess
+    scaffold(tmp_path)
+    code_dead = ("import os, sys; sys.path.insert(0, %r); import ledger; "
+                 "ctx = ledger.lock(%r); os._exit(7)" % (str(ROOT / "scripts" / "kb"), str(tmp_path)))
+    assert subprocess.run([sys.executable, "-c", code_dead], capture_output=True).returncode == 7
+    events = tmp_path / "events.log"
+    child = (
+        "import os, sys, time\n"
+        "sys.path.insert(0, %r)\n"
+        "import ledger\n"
+        "for _ in range(3):\n"
+        "    with ledger.lock(%r):\n"
+        "        with open(%r, 'a') as fh:\n"
+        "            fh.write('START %%d\\n' %% os.getpid()); fh.flush()\n"
+        "        time.sleep(0.05)\n"
+        "        with open(%r, 'a') as fh:\n"
+        "            fh.write('END %%d\\n' %% os.getpid()); fh.flush()\n"
+        % (str(ROOT / "scripts" / "kb"), str(tmp_path), str(events), str(events))
+    )
+    procs = [subprocess.Popen([sys.executable, "-c", child]) for _ in range(3)]
+    for p in procs:
+        assert p.wait(timeout=90) == 0
+    lines = events.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) == 3 * 3 * 2
+    inside = None
+    for line in lines:
+        kind, pid = line.split()
+        if kind == "START":
+            assert inside is None, f"overlap: {inside} vs {pid}"
+            inside = pid
+        else:
+            assert inside == pid
+            inside = None
+    assert inside is None
+    assert not (tmp_path / "kb" / "data" / ".lock").exists()
 
 
 def test_corrupt_lock_fails_closed(tmp_path):

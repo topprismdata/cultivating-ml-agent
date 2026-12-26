@@ -3,3 +3,5 @@
 .transactions.jsonl
 .lock
 .lock.stale-*
+.lock.tmp-*
+.lock.reclaim

@@ -164,11 +164,13 @@ def _proc_start_token(pid):
         return ""
 
 
-def _lock_is_stale(lf):
+def _lock_is_stale(lf, raw=None):
+    if raw is None:
+        raw = lf.read_bytes()
     try:
-        info = json.loads(lf.read_bytes().decode("utf-8"))
+        info = json.loads(raw.decode("utf-8"))
         pid = int(info["pid"])
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, UnicodeDecodeError):
         raise LedgerError("CORRUPT_LOCK")  # fail-closed: never steal an unidentified lock
     if not _pid_alive(pid):
         return True
@@ -176,40 +178,126 @@ def _lock_is_stale(lf):
     return bool(tok) and bool(cur) and tok != cur  # pid reused by another process
 
 
+def _try_create_lock(d, lf, payload):
+    """Atomically create lf with full content: temp file + hard link (no empty-file
+    window). Falls back to O_EXCL only where hard links are unsupported."""
+    tmp = d / (".lock.tmp-" + str(os.getpid()))
+    with tmp.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(payload)
+    try:
+        try:
+            os.link(str(tmp), str(lf))
+            return True
+        except FileExistsError:
+            return False
+        except OSError:
+            pass  # 文件系统不支持硬链接 → 走 O_EXCL 回退
+        try:
+            fd = os.open(str(lf), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            return False
+        try:
+            os.write(fd, payload.encode("utf-8"))
+        finally:
+            os.close(fd)
+        return True
+    finally:
+        try:
+            tmp.unlink()
+        except FileNotFoundError:
+            pass  # 临时文件已被并发回收者清理（无害）
+
+
+def _reclaim_stale_lock(lf, judged_raw):
+    """P1-FINAL-01: never delete a lock whose owner changed between the staleness
+    check and the rename. After rename, verify the moved bytes are exactly the
+    judged-stale bytes; otherwise restore atomically via hard link (never clobber)."""
+    stale_path = str(lf) + ".stale-" + str(os.getpid())
+    try:
+        os.rename(str(lf), stale_path)
+    except FileNotFoundError:
+        return False  # another reclaimer already moved it
+    except PermissionError:
+        return False  # Windows: file held open by a reader right now -> transient, retry
+    try:
+        with open(stale_path, "rb") as fh:
+            moved = fh.read()
+    except OSError:
+        moved = b""
+    if moved != judged_raw:
+        try:
+            os.link(stale_path, str(lf))  # 原子放回；lf 若已被再次占用则 fail-closed
+        except OSError:
+            raise LedgerError("RECLAIM_RACE")
+        try:
+            os.unlink(stale_path)
+        except FileNotFoundError:
+            pass  # 已被并发回收者清理（放回已完成，无害）
+        return False
+    try:
+        os.unlink(stale_path)
+    except FileNotFoundError:
+        pass  # 已被并发回收者清理（旧锁文件已移走，无害）
+    return True
+
+
+_RECLAIM_NAME = LOCK_NAME + ".reclaim"
+
+
+def _try_reclaim(kb_root, d, lf, payload):
+    """P1-FINAL-01 mutual exclusion: only the holder of the short-lived reclaim
+    guard may move a stale lock. While the guard is held no acquirer can create a
+    fresh lock (lf still exists) and no other reclaimer can rename it — so the
+    judged-stale lock cannot change owner between check and rename."""
+    guard = d / _RECLAIM_NAME
+    if guard.exists():
+        try:
+            guard_raw = guard.read_bytes()
+        except FileNotFoundError:
+            return
+        if _lock_is_stale(guard, guard_raw):  # 持回收互斥者崩溃 → 按同一规则回收它
+            _reclaim_stale_lock(guard, guard_raw)
+        return
+    if not _try_create_lock(d, guard, payload):
+        return
+    try:
+        try:
+            raw = lf.read_bytes()
+            if _lock_is_stale(lf, raw):
+                _reclaim_stale_lock(lf, raw)
+        except FileNotFoundError:
+            pass  # lock already released — nothing to reclaim
+    finally:
+        try:
+            guard.unlink()
+        except FileNotFoundError:
+            pass  # guard already removed by a crash-recovery path — harmless
+
+
 def lock(kb_root=None):
-    """Exclusive ledger lock with safe stale reclaim (R3-01). Never force-deletes a
-    live or unidentified lock. KB_LOCK_TIMEOUT (default 5s) -> LOCK_TIMEOUT."""
+    """Exclusive ledger lock with safe stale reclaim (R3-01 + P1-FINAL-01). Never
+    force-deletes a live or unidentified lock. KB_LOCK_TIMEOUT (default 5s)."""
     d = _data(kb_root)
     d.mkdir(parents=True, exist_ok=True)
     lf = d / LOCK_NAME
     timeout = float(os.environ.get("KB_LOCK_TIMEOUT", "5"))
     deadline = time.time() + timeout
+    payload = json.dumps({"pid": os.getpid(), "started": _proc_start_token(os.getpid())})
     while True:
-        try:
-            fd = os.open(str(lf), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            payload = {"pid": os.getpid(), "started": _proc_start_token(os.getpid())}
-            os.write(fd, json.dumps(payload).encode("utf-8"))
-            os.close(fd)
+        if _try_create_lock(d, lf, payload):
             return _Lock(lf)
-        except FileExistsError:
-            try:
-                stale = _lock_is_stale(lf)
-            except FileNotFoundError:
-                continue  # released meanwhile
-            if stale:
-                stale_path = str(lf) + ".stale-" + str(os.getpid())
-                try:
-                    os.rename(str(lf), stale_path)
-                except FileNotFoundError:
-                    continue  # another reclaimer won
-                try:
-                    os.unlink(stale_path)
-                except FileNotFoundError:
-                    pass  # stale copy already removed by a concurrent reclaimer
-                continue
-            if time.time() > deadline:
-                raise LedgerError("LOCK_TIMEOUT")
-            time.sleep(0.05)
+        try:
+            raw = lf.read_bytes()
+            stale = _lock_is_stale(lf, raw)
+        except FileNotFoundError:
+            continue  # released meanwhile
+        if stale:
+            _try_reclaim(kb_root, d, lf, payload)
+            time.sleep(0.01)
+            continue
+        if time.time() > deadline:
+            raise LedgerError("LOCK_TIMEOUT")
+        time.sleep(0.05)
 
 
 def _sha256_file(p):
