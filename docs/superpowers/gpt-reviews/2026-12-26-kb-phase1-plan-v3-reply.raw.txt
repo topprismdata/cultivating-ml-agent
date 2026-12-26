@@ -1,0 +1,311 @@
+设计评审升级
+You said:
+# 计划评审 R2：v2 修订稿（关闭你 PLAN-R1 的 B01–B04 + 采纳 I01–I07）
+
+v2 已重写为 10 任务。逐项对应：
+
+**B01 事务恢复**：T5b 持久化 = 暂存目录 .staging-<txid>/（7 文件完整写入）→ 提交标记 .commit-<txid>.json（txid/previous_sha/new_sha/staging）→ os.replace 逐文件替换 → 追加事务日志 .transactions.jsonl（status: COMMITTED/COMMITTED_RECOVERED/ROLLED_BACK_INCOMPLETE_STAGING）→ 删标记。ledger.load_ledger 读前先 recover()：标记+暂存完整→补完替换（幂等，已移走的文件跳过）+写 COMMITTED_RECOVERED；仅暂存无标记→丢弃 ROLLED_BACK/ABANDONED；标记损坏→删。apply_plan 返回状态词表 = kernel-contracts.transaction.states：REJECTED_PRE_COMMIT / INTERRUPTED_PENDING_RECOVERY / COMMITTED / COMMITTED_IDEMPOTENT。幂等：tx_log 已有同 transaction_id 的 COMMITTED* 记录→直接返回登记的 new_sha，零写入。故障注入测试：monkeypatch os_replace 第 3 次调用抛 OSError → INTERRUPTED_PENDING_RECOVERY → load_ledger 恢复后新实体可见+日志含 COMMITTED_RECOVERED；无标记的遗弃暂存被丢弃且账本字节不变。
+
+**B02 字段引用完整性进 P0**：ontology.json 每类型加 ref_fields（Claim.scope_ref→Scope；MetricResult.protocol_ref→ValidationProtocol；ExperimentRun/Hypothesis.plan_ref→ExperimentPlan；Submission 3 个 ref；LeaderboardSnapshot 3 个 ref）。validate HARD 检查 REF_EMPTY / REF_MISSING_TARGET / REF_BAD_TYPE（目标实体类型必须等于声明类型）。测试：删 Scope 实体→REF_MISSING_TARGET；scope_ref 指向 MetricDefinition→REF_BAD_TYPE。语义/质量层仍留 P2/P3。
+
+**B03 证据准入+ART 不可变**：_build_staged 在转移表校验后执行：→SUPPORTED 需 staged 图中存在指向该 Claim 的 SUPPORTS 边（否则 ADMISSION_FAILED）；→VERIFIED 一律 VERIFIED_LOCKED_P1；→REFUTED 需 REFUTES 边；REFUTED→SUPPORTED 需 update 带 reinstate_basis（否则 REINSTATE_BASIS_REQUIRED），边只增不删（账本 append-only，无删边操作）。ART：add_entities 中已存在的 EvidenceArtifact id 以不同 sha256/path 再登记→ART_IDENTITY_CONFLICT。检查在内存暂存图上执行（=== GPT B01 说的"对拟写入图执行"），之后全图 validate 再跑一遍。
+
+**B04 种子诚实性**：T10 独立脚本 scripts/kb/seed_store_sales.py（不 import 夹具）：ART 的 sha256 对真实 lesson 文档运行时实算；CLM:ffill-fix 以 UNSUPPORTED 立项，经 support_update 升 SUPPORTED，其 SUPPORTED 由 3 条边满足准入——其中 ART:lesson-doc→CLM 的 SUPPORTS 边把真实文档挂为证据工件，端到端链 CHAIN_COMPLETE；CLM:zero-fill 的 RETRACTED+REFUTED 经 REFUTES 边（RES:v2）；RES/RUN/PLAN 的 RECONSTRUCTED/UNSUPPORTED 限制写在 limitations 字段；合成负例只在测试内联，不进生产账本。验收测试读 seed-plan.json 断言 ART sha 与账本一致。
+
+**采纳的改进**：I01 检查点拆为 T4a(loader)/T4b(validate)/T5a(内存语义)/T5b(持久化)；I02 冻结第三合同 kb/ontology/kernel-contracts.json（ledger_format/transaction/query 三节）；身份摘要改 manifest-v1 = sha256(canonical([{path,bytes,sha256}×7 固定序]))，另 build.py 输出 contract_bundle_sha256（5 份契约字节拼接）；I03 负例电池：严格解析（重复键/NaN/根非对象）、BAD_PREFIX、REL_CYCLE（SUPERSEDES/EVOLVED_INTO 环 DFS）、顺序无关 identity、ART 冲突、准入拒绝、中断/重放、环截断、空账本稳定、截断披露；I04 三视图 active/default_visible/actionable(P3+)，support_chain 首行 CHAIN_STATUS（三态）+ visited 截断标注 CYCLE_CUT + 深度截断 DEPTH_CUT + REV_FOLLOW 遍历表测试钉死关系在端点矩阵内；I05 字段引用进 P0（已述），P1 增 claims --unsupported；I06 三类输入分离；I07 Release Gate 11 项清单进计划尾。
+
+请给最终裁决：approve / approve-with-changes / reject。若有 blocker，请只列真正阻止开工的。
+Show more
+ChatGPT said:
+CMA-KB-PLAN-R2｜v2 终审
+
+裁决：approve-with-changes
+
+本轮十任务切分合理，原 B02 已关闭，I01–I07 整体采纳充分。不再要求调整实施架构，但仍有两项真正阻塞开工的合同缺口。
+
+BLOCKER
+B01-R2｜事务恢复仍存在不可恢复分支
+
+标记损坏 → 删除标记 不可接受。如果部分文件已经替换，删除标记将使混合状态失去恢复依据。
+
+最小整改：
+
+损坏标记必须 fail-closed，禁止继续读取或写入账本。
+
+恢复时逐文件验证目标 SHA256，不得仅凭暂存文件已移走就认定替换成功。
+
+恢复期间禁止其他读写操作观察中间状态。
+
+相同 transaction_id 必须绑定相同事务内容摘要，否则拒绝重放。
+
+明确标记、数据文件及事务日志的持久化顺序，并处理日志追加后、标记删除前的中断。
+
+无须改用世代目录，现有恢复日志方案满足上述条件即可。
+
+B03-R2｜证据准入仍可绕过状态转换检查
+
+目前准入描述集中于 support_updates，尚未明确直接通过 add_entities 创建 SUPPORTED、VERIFIED 或 REFUTED Claim 时是否执行同样的检查。
+
+最小整改：
+
+证据准入覆盖新增实体、状态更新及最终拟提交全图。
+
+SUPPORTS/REFUTES 边必须具有合法、可追溯的证据来源，单纯存在关系边不等于证据充分。
+
+CHAIN_COMPLETE 仅表示证据链结构完整，不代表历史重建证据已经得到独立验证。
+
+T10 可以保留真实 lesson 文档作为证据，但须明确该文档所能支撑的主张范围，并绑定可恢复的历史版本。
+
+上轮整改关闭状态
+
+项目
+
+	
+
+裁决
+
+
+
+
+B01 事务恢复
+
+	
+
+部分关闭
+
+
+
+
+B02 字段引用完整性
+
+	
+
+关闭
+
+
+
+
+B03 证据准入与 ART 不可变
+
+	
+
+部分关闭
+
+
+
+
+B04 种子诚实性
+
+	
+
+设计层关闭
+
+
+
+
+I01–I07
+
+	
+
+接受
+
+以上是基于 v2 修订摘要的设计裁决，未执行代码级验证。
+
+最终裁决：approve-with-changes。仅需将上述两项补入 T4b/T5a/T5b 的合同与验收测试，即可进入 Phase 1 实施，无须再进行完整计划重审。
+
+ChatGPT can make mistakes. Check important info.
+You said:
+# 计划评审 R3：v3 关闭你 R2 的 B01-R2 / B03-R2（+ 一个本仓 advisor 抓到的回执窗口）
+
+R2 裁决 approve-with-changes，要求把两项补入 T4b/T5a/T5b 合同与验收测试且无须再完整重审。v3 已提交。另：advisor 复核时指出一个真实缺口——「7 次 os.replace 全完成、追加事务日志前崩溃」时，旧 recover 会把已落盘的新态记成 ROLLED_BACK(new_sha:null)（假回执），且幂等失效。v3 一并修复。
+
+**B01-R2 关闭（T4a _recover_locked + kernel-contracts.transaction.recovery）**
+- 损坏标记 → fail-closed：_parse_marker 校验字段不全/JSON 坏 → 抛 LedgerError CORRUPT_MARKER，**保留标记不删**，禁止继续读写。
+- 恢复逐文件验证目标 sha256：marker 带 files 新 sha256 manifest；对 7 文件：目标已 == 新 manifest → 跳过；否则暂存文件 == 新 manifest 才替换；有一文件无法补完 → 不替换任何文件，直接按实际内容判状态。
+- 恢复期互斥：kb/data/.lock（O_CREAT|O_EXCL 排他锁，5s 超时 fail-closed）；load_ledger / apply_plan / validate / query / build 都在锁内先 recover 再读写，恢复中间态不可被观察。
+- 同 txid 绑定内容摘要：plan_digest = sha256(canonical(plan 去 expected_base_sha))；日志已有同 txid 的 COMMITTED* 且 digest 不同 → REJECTED_PRE_COMMIT/TXID_REUSE_CONFLICT。
+- 持久化顺序冻结：暂存写全 → 写标记 → os.replace×7 → 追加日志 → 删标记 → 清暂存。
+- 回执窗口修复（advisor）：recover 用**内容 identity** 判状态，不看暂存文件是否存在——可补完则替换后 identity==new_sha；不可补完则 ledger_identity_sha() 实测：==new_sha → COMMITTED_RECOVERED（补回执）；==previous_sha → ROLLED_BACK_INCOMPLETE_STAGING；两者皆非 → fail-closed LedgerError UNRECOVERABLE_MIXED_STATE（marker+staging 保留）。日志已记但标记未删 → CLEANUP_AFTER_LOGGED_COMMIT 只清理不重复记。日志状态词表冻进 kernel-contracts.transaction.tx_log_statuses = committed:[COMMITTED, COMMITTED_RECOVERED] / rolled_back:[ROLLED_BACK_INCOMPLETE_STAGING]。
+- 测试：test_crash_after_full_swap_before_log_recovers_committed（monkeypatch _log_tx 抛 OSError → 恢复后实体存在、日志含 COMMITTED_RECOVERED 且不含 ROLLED_BACK、同 plan 重放 COMMITTED_IDEMPOTENT）；test_corrupt_marker_fails_closed（T4b 与 T5b 各一）；test_unrecoverable_mixed_state_fails_closed（T4b）；test_txid_reuse_with_different_content_refused。
+
+**B03-R2 关闭（T5a _build_staged + kernel-contracts.transaction.admission）**
+- 准入覆盖三处（契约 applies_to=[support_updates, add_entities, final_staged_graph]）：新建 Claim（add_entities 里 support_state=SUPPORTED/REFUTED/VERIFIED）与 support_updates 走同一个 _check_admission，在关系全部加入后的最终暂存全图上判定（created_claims 在 updates 之后逐个复查最终状态）。
+- 合格证据谓词 _qualifies(src)（冻进契约 admission.qualifying_evidence）：MetricResult.evidence_state==AVAILABLE；EvidenceArtifact.sha256=64 位小写十六进制；LiteratureSource.verify_state==VERIFIED；LeaderboardSnapshot.score 非空；Submission.prediction_artifact_ref 非空；其余类型（ExperimentRun/LearningResource 等）不算合格证据源——存在关系边≠证据充分。
+- CHAIN_COMPLETE 语义收紧：kernel-contracts.query.chain_complete_disclaimer 冻结声明；query.support_chain 在 CHAIN_COMPLETE 时末尾输出 CHAIN_NOTE: 结构完整到达证据工件（sha256 引用）；不代表工件内容已独立核验；测试 test_chain_complete_carries_disclaimer。
+- T10 种子：ART:store-sales:lesson-doc 增加 recoverable_from="git" 与 authority_scope="记录 2024-08-15 当天 LB 提交回执数字（v1 2.67192 / v2 2.83107 / v3 1.90248）；不支撑机制因果或未来任务适用性"；验收测试断言两字段存在。zero-fill 主张改走 UNSUPPORTED→REFUTED 的 support_update（需 RES:v2 的合格 REFUTES 边），与 ffill-fix 的 UNSUPPORTED→SUPPORTED 一起各验一次准入路径。合成负例仍只在测试内联。
+
+**顺手修掉的计划缺陷**：T5b 中断测试 monkeypatch 目标改为 kb_commit.ledger_mod.os_replace（旧稿 patch kb_commit.os_replace 不会触发）；T5b 新增 bare_claim() 中性主张避免新建 REFUTED 主张触发准入；seed 脚本 py3.8 兼容写文件 + ledger_mod→ledger；T5a 测试中非合格源与新建实体负例共 4 个新测试。
+
+请裁决：v3 是否可以进入 Phase 1 实施（approve / approve-with-changes / reject）。
+Show more
+ChatGPT said:
+CMA-KB-PLAN-R3｜v3 最终评审
+
+裁决：approve-with-changes
+
+v3 已实质性解决 R2 指出的事务回执和证据准入绕过问题。Advisor 发现的回执窗口是真实缺陷，采用实际账本 identity 恢复裁决的修复方向正确。
+
+仍有两项定点整改，无须再次重写计划。
+
+1. 剩余整改
+R3-01｜排他锁的异常退出恢复
+
+O_CREAT | O_EXCL 创建的锁文件在进程意外退出后可能继续存在，导致下一次启动无法进入 recover()。
+
+目前的 monkeypatch 异常测试不能充分证明真实进程崩溃后的恢复能力。
+
+要求：
+
+定义可安全识别失效锁的机制，禁止仅因超时就强制删除锁。
+
+增加独立子进程异常退出后的恢复测试。
+
+明确持久化保证范围：进程崩溃与断电恢复不能混为一谈；若承诺后者，须补充相应的持久化同步合同。
+
+R3-02｜区分证据格式合法与证据实际可用
+
+EvidenceArtifact.sha256 为合法的 64 位十六进制，只能证明字段格式正确，不能证明工件实际存在或可恢复。
+
+同样，recoverable_from="git" 应当绑定具体的不可变 Git 对象身份，而非仅记录来源类型。
+
+要求：
+
+ART 内容身份校验覆盖实际可取得的工件。
+
+冻结不可变版本引用及其 SHA256 一致性检查。
+
+新增合法格式但无法取得对应工件的负对照。
+
+完整证据内容的独立审核仍可保留至 P2/P3，不必扩大 Phase 1 范围。
+
+2. 整改裁决表
+
+审查项
+
+	
+
+裁决
+
+
+
+
+损坏标记 fail-closed
+
+	
+
+ACCEPT
+
+
+
+
+恢复逐文件身份核验
+
+	
+
+ACCEPT
+
+
+
+
+混合状态拒绝
+
+	
+
+ACCEPT
+
+
+
+
+全部替换后回执丢失
+
+	
+
+ACCEPT
+
+
+
+
+事务 ID 与内容绑定
+
+	
+
+ACCEPT
+
+
+
+
+崩溃后的锁恢复
+
+	
+
+CHANGE REQUIRED
+
+
+
+
+新增实体准入绕过
+
+	
+
+ACCEPT
+
+
+
+
+合格证据源类型约束
+
+	
+
+ACCEPT
+
+
+
+
+ART 实际可恢复性
+
+	
+
+CHANGE REQUIRED
+
+
+
+
+CHAIN_COMPLETE 披露
+
+	
+
+ACCEPT
+
+
+
+
+真实种子证据范围
+
+	
+
+ACCEPT
+
+3. 最终实施授权
+
+Phase 1 实施准入
+
+AUTHORIZED
+
+允许按 v3 十任务计划开始实施。
+
+R3-01、R3-02 纳入对应任务的强制验收条件。
+
+两项测试通过前，不得宣布 Phase 1 完成或放行正式知识写入。
+
+无须提交 v4 完整实施计划重新评审。
+
+本次为计划级授权，实际代码和测试结果尚未经独立验证。
+
+最终裁决：approve-with-changes，批准进入 Phase 1 实施，剩余两项作为执行期强制关闭条件；下一轮直接提交实施证据进行验收。
+
+Latest response
+
+
+
+
+6.2 Sol High

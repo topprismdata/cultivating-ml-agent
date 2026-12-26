@@ -1,4 +1,4 @@
-# 可审计知识账本 Phase 1 实施计划 v3（P−1 合同冻结 + P0 账本内核 + P1 查询视图）
+# 可审计知识账本 Phase 1 实施计划 v3.1（P−1 合同冻结 + P0 账本内核 + P1 查询视图）
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-26-auditable-kb-upgrade-design.md`
 
-**GPT 评审证据：** 设计 R1 `docs/superpowers/gpt-reviews/2026-12-26-kb-upgrade-design-reply.md`；计划 R1 `…/2026-12-26-kb-phase1-plan-reply.md`；计划 R2 `…/2026-12-26-kb-phase1-plan-v2-reply.md`（approve-with-changes：B01-R2 损坏标记 fail-closed+恢复逐文件 sha 校验+同 txid 内容绑定+持久化顺序；B03-R2 准入覆盖新增实体+最终全图+合格证据谓词——本计划 v3 关闭，并含 advisor 指出的"全替换完成后、日志追加前崩溃"回执窗口修复：恢复按内容 identity 判 COMMITTED_RECOVERED / ROLLED_BACK / FAIL_CLOSED）。
+**GPT 评审证据：** 设计 R1 `docs/superpowers/gpt-reviews/2026-12-26-kb-upgrade-design-reply.md`；计划 R1 `…/2026-12-26-kb-phase1-plan-reply.md`；计划 R2 `…/2026-12-26-kb-phase1-plan-v2-reply.md`；计划 R3 `…/2026-12-26-kb-phase1-plan-v3-reply.md`（**AUTHORIZED**：按 v3 十任务实施，无须再重审；两项执行期强制关闭条件——R3-01 锁异常退出恢复+持久化保证范围、R3-02 ART 可取得性+git 不可变版本 sha 一致性——已折入 Global Constraints / Review Focus / T4a / T4b / T5a / T5b / T10 / Release Gate；代码与测试结果下一轮提交验收）。
 
 ## Global Constraints
 
@@ -22,6 +22,8 @@
 - **校验器先于第一次写入存在**；**结构性引用完整性在 P0（HARD）**：ref_fields 存在性+目标类型（GPT B02）；语义/质量检查留 P2/P3 audit。
 - **证据准入**（GPT B03 + PLAN-R2 B03-R2）：同一准入门用于 `support_updates` 与 `add_entities` 里新建的 Claim，且在**最终拟提交全图**上判定。→SUPPORTED/→REFUTED 需 ≥1 条**合格证据边**（ONTOLOGY-legal 关系且源实体通过 qualify 谓词：MetricResult.evidence_state==AVAILABLE / EvidenceArtifact.sha256 为 64 位小写十六进制 / LiteratureSource.verify_state==VERIFIED / LeaderboardSnapshot.score 非空 / Submission.prediction_artifact_ref 可解析；ExperimentRun、LearningResource 等**不算**合格证据源——仅存在关系边≠证据充分）；→VERIFIED 在 P1 锁定（VERIFIED_LOCKED_P1）；REFUTED→SUPPORTED 需 `reinstate_basis` 且边只增不删。**CHAIN_COMPLETE 仅表示证据链结构完整，不代表工件内容已获独立核验**（输出必须带该声明）。
 - **ART 不可变**：已存在 EvidenceArtifact 的 id 以不同 sha256/path 再登记 → ART_IDENTITY_CONFLICT 拒绝（GPT B03/B04）。
+- **锁与失效应答**（GPT R3-01）：`.lock` 记录 `{pid, started}`；失效判定=属主进程已死或 start-token 不匹配（同主机）；回收走原子 rename（`.lock.stale-<pid>`）再 unlink 再重试；活锁/无法识别的锁**绝不强删**（`LOCK_TIMEOUT` / `CORRUPT_LOCK` fail-closed）；`KB_LOCK_TIMEOUT` 环境变量可调（默认 5s）。**持久化保证范围**：进程崩溃=保证（原子文件操作+标记恢复）；断电=**不保证**（P1 无 fsync 合同，事后用 `ledger_identity_sha`+validate 检查）。
+- **ART 可取得性**（GPT R3-02）：`_qualifies(EvidenceArtifact)` = sha256 为 64 位小写十六进制**且** path（相对 kb_root）可读且文件内容哈希等于记录 sha256；validate HARD 校验 `ART_UNOBTAINABLE` / `ART_SHA_MISMATCH`；`recoverable_from=git` 必须带 40 位小写十六进制 `revision`（不可变 git 对象）且 validate 校验 `git show revision:path` 的 sha256 与记录一致（`ART_REVISION_MISSING` / `ART_REVISION_MISMATCH`；git 不可用 → WARN `ART_GIT_UNCHECKED`）。
 - **事务恢复**（GPT B01 + PLAN-R2 B01-R2 + advisor 回执窗口）：暂存目录 `.staging-<txid>/` + 提交标记 `.commit-<txid>.json`（字段 `transaction_id/plan_digest/previous_sha/new_sha/staging/files`，files 为 7 文件新 sha256 manifest）+ 事务日志 `.transactions.jsonl` + 排他锁 `.lock`。持久化顺序：暂存写全 → 写标记 → 逐文件 os.replace → 追加日志 → 删标记 → 清暂存。recover 在读/写前持锁执行，**状态由内容 identity 判定而非暂存文件是否存在**：逐文件校验——目标 sha256 已等于新 manifest 的跳过；否则暂存文件须校验等于新 manifest 才替换；全部可补完则替换后 `identity==new_sha → COMMITTED_RECOVERED`（已登记则只清理）；不可补完且 `identity==previous_sha → ROLLED_BACK_INCOMPLETE_STAGING`；两者皆非 → **fail-closed 抛 LedgerError UNRECOVERABLE_MIXED_STATE**（标记与暂存保留，禁止读写）。**标记损坏 → fail-closed（保留标记不删，禁止继续读写）**；日志已有同 txid 的 COMMITTED\* → 只清理不重复记日志；同 txid 重放必须 plan_digest 相同，否则 TXID_REUSE_CONFLICT；无标记遗弃暂存 → 丢弃。load/validate/query/commit 均经同一锁，恢复期间无中间态被观察。
 - 全部输出 byte-deterministic（`sort_keys`、无时间戳）；查询/校验使用同一恢复后快照。
 - 测试输入三类分离（GPT I06）：共享正向 fixture / 独立负例（各测试内联）/ 真实冻结样本（T10 独立脚本，不复用 fixture 构造代码）。
@@ -34,6 +36,8 @@
 3. **证据状态不可空升**：无合格证据边的 UNSUPPORTED→SUPPORTED（含 add_entities 直接建 SUPPORTED/REFUTED/VERIFIED）、无条件→VERIFIED、无 REFUTES→REFUTED、非合格证据源（evidence_state!=AVAILABLE 的 RES、坏 sha 的 ART）全部拒绝 → T6 `test_admission_*`、`test_entity_created_*`、`test_non_qualifying_evidence_source_refused`。
 4. **证据链诚实**：支持链必须报告 CHAIN_COMPLETE / CHAIN_INCOMPLETE / UNSUPPORTED 三态，CHAIN_COMPLETE 必须附"结构完整≠内容已核验"声明，环必须截断标注，不得把链缺失渲染成正常结束 → T8 `test_chain_status_and_walk`、`test_chain_complete_carries_disclaimer`、`test_cycle_terminated`。
 5. **规范 JSON**：重复键/NaN/Infinity/根非对象全部拒载 → T4 `test_strict_parse_*`。
+6. **失效锁与子进程崩溃**（R3-01）：持有锁的进程 `os._exit` 后，遗留锁必须被安全回收且账本恢复完成；活着的持有者不得被抢占；损坏锁 fail-closed → T4a `test_stale_lock_from_dead_subprocess_is_reclaimed`、`test_live_lock_is_not_stolen`、`test_corrupt_lock_fails_closed`；T7 `test_subprocess_crash_mid_swap_recovers`。
+7. **合法格式但不可取得的工件**（R3-02）：64 位合法 sha 但文件不存在的 ART 不得充当合格证据；git 版本必须绑定不可变对象并校验一致性 → T6 `test_valid_format_but_unobtainable_artifact_refused`、`test_obtainable_artifact_passes_admission`；T5b `test_art_unobtainable_sha_mismatch_and_revision_missing`、`test_art_git_revision_consistency`。
 
 ---
 
@@ -456,10 +460,16 @@ def test_kernel_contracts_sections():
     rec = tx["recovery"]
     assert rec["corrupt_marker"] == "FAIL_CLOSED"
     assert "per_file_target_sha256" in rec["verify"]
-    assert tx["lock"] == "kb/data/.lock"
+    assert tx["lock"]["path"] == "kb/data/.lock"
+    assert "stale" in tx["lock"] and "NEVER force-delete" in tx["lock"]["stale"]
+    assert tx["durability_scope"]["process_crash"].startswith("GUARANTEED")
+    assert "NOT_GUARANTEED" in tx["durability_scope"]["power_loss"]
     assert tx["marker_fields"] == ["transaction_id", "plan_digest", "previous_sha", "new_sha", "staging", "files"]
     assert tx["same_txid_digest_binding"] == "TXID_REUSE_CONFLICT"
     assert tx["tx_log_statuses"]["committed"] == ["COMMITTED", "COMMITTED_RECOVERED"]
+    assert adm["qualifying_evidence"]["EvidenceArtifact"]["and"].startswith("OBTAINABLE")
+    assert kc["artifact_integrity"]["validate_checks"] == [
+        "ART_UNOBTAINABLE", "ART_SHA_MISMATCH", "ART_REVISION_MISSING", "ART_REVISION_MISMATCH"]
 
 
 def test_belief_weights_uncalibrated():
@@ -506,7 +516,16 @@ def test_f2r_protocol():
     "marker_fields": ["transaction_id", "plan_digest", "previous_sha", "new_sha", "staging", "files"],
     "tx_log": "kb/data/.transactions.jsonl",
     "tx_log_statuses": {"committed": ["COMMITTED", "COMMITTED_RECOVERED"], "rolled_back": ["ROLLED_BACK_INCOMPLETE_STAGING"], "committed_prefix": "COMMITTED"},
-    "lock": "kb/data/.lock",
+    "lock": {
+      "path": "kb/data/.lock",
+      "acquire": "O_CREAT|O_EXCL; write JSON {pid, started}; timeout KB_LOCK_TIMEOUT (default 5s) -> LOCK_TIMEOUT",
+      "stale": "owner pid not alive OR start-token mismatch (same host); reclaim by atomic rename to .lock.stale-<pid> then unlink then retry; NEVER force-delete a live or unidentified lock",
+      "corrupt_lock": "FAIL_CLOSED (CORRUPT_LOCK; manual clear after confirming no writer)"
+    },
+    "durability_scope": {
+      "process_crash": "GUARANTEED via atomic file ops + marker recovery",
+      "power_loss": "NOT_GUARANTEED in P1: no fsync contract; after power loss check ledger_identity_sha + validate"
+    },
     "same_txid_digest_binding": "TXID_REUSE_CONFLICT",
     "persistence_order": ["write staging files", "write commit marker", "os.replace per file in file_order", "append tx log", "unlink marker", "remove staging"],
     "recovery": {
@@ -523,7 +542,7 @@ def test_f2r_protocol():
       "applies_to": ["support_updates", "add_entities", "final_staged_graph"],
       "qualifying_evidence": {
         "MetricResult": {"field": "evidence_state", "equals": "AVAILABLE"},
-        "EvidenceArtifact": {"field": "sha256", "regex": "^[0-9a-f]{64}$"},
+        "EvidenceArtifact": {"field": "sha256", "regex": "^[0-9a-f]{64}$", "and": "OBTAINABLE: file at path (relative to kb_root) exists and contains exactly the recorded sha256 bytes"},
         "LiteratureSource": {"field": "verify_state", "equals": "VERIFIED"},
         "LeaderboardSnapshot": {"field": "score", "nonempty": true},
         "Submission": {"field": "prediction_artifact_ref", "resolvable": true}
@@ -534,6 +553,10 @@ def test_f2r_protocol():
       "REFUTED_to_SUPPORTED": "update must carry reinstate_basis; REFUTES edges are append-only, never removed",
       "entity_creation": "claims created via add_entities with SUPPORTED/REFUTED/VERIFIED go through the same admission on the final staged graph"
     }
+  },
+  "artifact_integrity": {
+    "validate_checks": ["ART_UNOBTAINABLE", "ART_SHA_MISMATCH", "ART_REVISION_MISSING", "ART_REVISION_MISMATCH"],
+    "git_revision": "recoverable_from=git requires a 40-hex revision (immutable git object id); validate verifies sha256(git show revision:path) == recorded sha256; git unavailable -> WARN ART_GIT_UNCHECKED"
   },
   "query": {
     "views": {
@@ -830,6 +853,43 @@ def test_stdlib_only_imports():
                 continue
             for n in names:
                 assert n in allowed, f"{py.name}: forbidden import {n}"
+
+
+def test_stale_lock_from_dead_subprocess_is_reclaimed(tmp_path):
+    import subprocess
+    d = scaffold(tmp_path)
+    code = (
+        "import os, sys; sys.path.insert(0, %r); import ledger; "
+        "ctx = ledger.lock(%r); os._exit(7)" % (str(ROOT / "scripts" / "kb"), str(tmp_path))
+    )
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True)
+    assert proc.returncode == 7
+    assert (d / ".lock").exists()  # dead process left its lock behind
+    ldg = ledger.load_ledger(tmp_path)  # stale lock reclaimed safely, ledger readable
+    assert ldg.entities == {}
+    assert not (d / ".lock").exists()
+
+
+def test_live_lock_is_not_stolen(tmp_path, monkeypatch):
+    scaffold(tmp_path)
+    monkeypatch.setenv("KB_LOCK_TIMEOUT", "0.3")
+    with ledger.lock(tmp_path):
+        try:
+            ledger.lock(tmp_path)
+            assert False, "expected LOCK_TIMEOUT"
+        except ledger.LedgerError as e:
+            assert "LOCK_TIMEOUT" in str(e)
+
+
+def test_corrupt_lock_fails_closed(tmp_path):
+    d = scaffold(tmp_path)
+    (d / ".lock").write_text("not-json", encoding="utf-8")
+    try:
+        ledger.lock(tmp_path)
+        assert False, "expected CORRUPT_LOCK"
+    except ledger.LedgerError as e:
+        assert "CORRUPT_LOCK" in str(e)
+    assert (d / ".lock").exists()
 ```
 
 - [ ] **Step 2: Run to verify failure** — FAIL（`ModuleNotFoundError: ledger`）
@@ -945,19 +1005,107 @@ class _Lock:
             pass
 
 
+def _k32():
+    import ctypes
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = ctypes.c_void_p
+    k.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+    k.CloseHandle.restype = ctypes.c_int
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    k.GetExitCodeProcess.restype = ctypes.c_int
+    k.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+    k.GetProcessTimes.restype = ctypes.c_int
+    k.GetProcessTimes.argtypes = [ctypes.c_void_p] + [ctypes.POINTER(ctypes.c_ulonglong)] * 4
+    return k
+
+
+def _pid_alive(pid):
+    if os.name == "nt":
+        import ctypes
+        k = _k32()
+        h = k.OpenProcess(0x1000, 0, pid)  # QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            return bool(k.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259
+        finally:
+            k.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _proc_start_token(pid):
+    """Start-time token to detect pid reuse; '' if unavailable."""
+    if os.name == "nt":
+        import ctypes
+        k = _k32()
+        h = k.OpenProcess(0x1000, 0, pid)
+        if not h:
+            return ""
+        try:
+            created, exited = ctypes.c_ulonglong(0), ctypes.c_ulonglong(0)
+            kern, user = ctypes.c_ulonglong(0), ctypes.c_ulonglong(0)
+            ok = k.GetProcessTimes(h, ctypes.byref(created), ctypes.byref(exited),
+                                   ctypes.byref(kern), ctypes.byref(user))
+            return str(created.value) if ok else ""
+        finally:
+            k.CloseHandle(h)
+    try:
+        fields = open("/proc/%d/stat" % pid).read().rsplit(")", 1)[1].split()
+        return fields[19]  # starttime
+    except (OSError, IndexError):
+        return ""
+
+
+def _lock_is_stale(lf):
+    try:
+        info = json.loads(lf.read_bytes().decode("utf-8"))
+        pid = int(info["pid"])
+    except (ValueError, KeyError, TypeError):
+        raise LedgerError("CORRUPT_LOCK")  # fail-closed: never steal an unidentified lock
+    if not _pid_alive(pid):
+        return True
+    tok, cur = info.get("started") or "", _proc_start_token(pid)
+    return bool(tok) and bool(cur) and tok != cur  # pid reused by another process
+
+
 def lock(kb_root=None):
-    """Exclusive ledger lock; fail-closed after 5s. Hold across recovery + read/write."""
+    """Exclusive ledger lock with safe stale reclaim (R3-01). Never force-deletes a
+    live or unidentified lock. KB_LOCK_TIMEOUT (default 5s) -> LOCK_TIMEOUT."""
     d = _data(kb_root)
     d.mkdir(parents=True, exist_ok=True)
     lf = d / LOCK_NAME
-    deadline = time.time() + 5.0
+    timeout = float(os.environ.get("KB_LOCK_TIMEOUT", "5"))
+    deadline = time.time() + timeout
     while True:
         try:
             fd = os.open(str(lf), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            os.write(fd, str(os.getpid()).encode("ascii"))
+            payload = {"pid": os.getpid(), "started": _proc_start_token(os.getpid())}
+            os.write(fd, json.dumps(payload).encode("utf-8"))
             os.close(fd)
             return _Lock(lf)
         except FileExistsError:
+            try:
+                stale = _lock_is_stale(lf)
+            except FileNotFoundError:
+                continue  # released meanwhile
+            if stale:
+                stale_path = str(lf) + ".stale-" + str(os.getpid())
+                try:
+                    os.rename(str(lf), stale_path)
+                except FileNotFoundError:
+                    continue  # another reclaimer won
+                try:
+                    os.unlink(stale_path)
+                except FileNotFoundError:
+                    pass
+                continue
             if time.time() > deadline:
                 raise LedgerError("LOCK_TIMEOUT")
             time.sleep(0.05)
@@ -1139,7 +1287,7 @@ if __name__ == "__main__":
     sys.exit(0)
 ```
 
-- [ ] **Step 4: Run to green** — `python -m pytest tests/test_kb_ledger.py -v` → 9 passed
+- [ ] **Step 4: Run to green** — `python -m pytest tests/test_kb_ledger.py -v` → 12 passed
 - [ ] **Step 5: Commit** — `feat(kb): strict ledger loader + manifest identity + recovery hook`
 
 ---
@@ -1256,6 +1404,49 @@ def test_cli(tmp_path, capsys):
     seeded(tmp_path)
     assert val.main(["--kb-root", str(tmp_path)]) == 0
     assert "OK 10 entities 6 relations" in capsys.readouterr().out
+
+
+def test_art_unobtainable_sha_mismatch_and_revision_missing(tmp_path):
+    import hashlib
+    import test_kb_ledger as L
+    d = L.scaffold(tmp_path)
+    (tmp_path / "lesson.md").write_text("hello\n", encoding="utf-8")
+    good = {"id": "ART:t:ok", "type": "EvidenceArtifact", "path": "lesson.md",
+            "sha256": hashlib.sha256(b"hello\n").hexdigest(), "role": "LESSON_DOC"}
+    bad_sha = dict(good, id="ART:t:badsha", sha256="0" * 64)
+    missing = dict(good, id="ART:t:missing", path="nope.md")
+    norev = dict(good, id="ART:t:norev", recoverable_from="git")
+    L.write_rows(d, {"assets": [good, bad_sha, missing, norev]})
+    fs = val.validate_ledger(ledger.load_ledger(tmp_path), ONTO, VOCAB, kb_root=tmp_path)
+    c = codes(fs)
+    assert {"ART_SHA_MISMATCH", "ART_UNOBTAINABLE", "ART_REVISION_MISSING"} <= c
+    assert not [f for f in fs if f.code.startswith("ART_") and "t:ok" in f.message]
+
+
+def test_art_git_revision_consistency(tmp_path):
+    import hashlib
+    import subprocess
+    import test_kb_ledger as L
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    doc = tmp_path / "lesson.md"
+    doc.write_text("lesson v1\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "lesson.md"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "-c", "user.email=t@t", "-c", "user.name=t",
+                    "commit", "-q", "-m", "doc"], check=True)
+    rev = subprocess.run(["git", "-C", str(tmp_path), "rev-parse", "HEAD"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    d = L.scaffold(tmp_path)
+    good = {"id": "ART:t:good", "type": "EvidenceArtifact", "path": "lesson.md",
+            "sha256": hashlib.sha256(b"lesson v1\n").hexdigest(), "role": "LESSON_DOC",
+            "recoverable_from": "git", "revision": rev}
+    L.write_rows(d, {"assets": [good]})
+    fs = val.validate_ledger(ledger.load_ledger(tmp_path), ONTO, VOCAB, kb_root=tmp_path)
+    assert not [f for f in fs if f.severity == "HARD"]
+    doc.write_text("lesson v2\n", encoding="utf-8")  # working tree changes, git blob stays v1
+    L.write_rows(d, {"assets": [dict(good, id="ART:t:drift",
+                                     sha256=hashlib.sha256(b"lesson v2\n").hexdigest())]})
+    c = codes(val.validate_ledger(ledger.load_ledger(tmp_path), ONTO, VOCAB, kb_root=tmp_path))
+    assert "ART_REVISION_MISMATCH" in c
 ```
 
 - [ ] **Step 2: Run to verify failure** — FAIL（`ModuleNotFoundError: validate`）
@@ -1265,9 +1456,11 @@ def test_cli(tmp_path, capsys):
 ```python
 """Ontology-driven ledger validation. HARD findings => exit 1."""
 import sys
+from pathlib import Path
 
 import ledger as ledger_mod
 import ontology as onto_mod
+import path
 
 HARD, WARN, INFO = "HARD", "WARN", "INFO"
 CYCLE_RELS = ("SUPERSEDES", "EVOLVED_INTO")
@@ -1305,7 +1498,41 @@ def _check_cycles(ldg, out):
             stack.extend(graph.get(node, []))
 
 
-def validate_ledger(ldg, onto, vocab):
+def _check_artifacts(ldg, kb_root, out):
+    """R3-02: artifacts must be actually obtainable; git revisions must bind immutably."""
+    import hashlib
+    import subprocess
+    base = Path(kb_root) if kb_root is not None else path.kb_root()
+    for eid in sorted(ldg.entities):
+        ent = ldg.entities[eid]
+        if ent.get("type") != "EvidenceArtifact":
+            continue
+        apath = Path(ent.get("path", ""))
+        if not apath.is_absolute():
+            apath = base / apath
+        if not apath.is_file():
+            out.append(Finding(HARD, "ART_UNOBTAINABLE", f"{eid} path missing: {ent.get('path')}"))
+        elif hashlib.sha256(apath.read_bytes()).hexdigest() != ent.get("sha256"):
+            out.append(Finding(HARD, "ART_SHA_MISMATCH", f"{eid} content != recorded sha256"))
+        if ent.get("recoverable_from") == "git":
+            rev = str(ent.get("revision", ""))
+            if len(rev) != 40 or any(c not in "0123456789abcdef" for c in rev):
+                out.append(Finding(HARD, "ART_REVISION_MISSING", f"{eid} needs 40-hex revision"))
+                continue
+            rel = str(ent.get("path", ""))
+            try:
+                blob = subprocess.run(["git", "-C", str(base), "show", f"{rev}:{rel}"],
+                                      capture_output=True)
+            except OSError:
+                out.append(Finding(WARN, "ART_GIT_UNCHECKED", f"{eid} git unavailable"))
+                continue
+            if blob.returncode != 0:
+                out.append(Finding(HARD, "ART_REVISION_MISMATCH", f"{eid} {rev}:{rel} not in git"))
+            elif hashlib.sha256(blob.stdout).hexdigest() != ent.get("sha256"):
+                out.append(Finding(HARD, "ART_REVISION_MISMATCH", f"{eid} git blob != recorded sha256"))
+
+
+def validate_ledger(ldg, onto, vocab, kb_root=None):
     out = []
     t2f = onto_mod.type_to_file(onto)
     matrix = onto_mod.endpoint_matrix(onto)
@@ -1372,6 +1599,7 @@ def validate_ledger(ldg, onto, vocab):
             out.append(Finding(HARD, "REL_BAD_ENDPOINT", f"{rtype} ({fe['type']},{te['type']}) {frm}->{to}"))
 
     _check_cycles(ldg, out)
+    _check_artifacts(ldg, kb_root, out)
     return out
 
 
@@ -1383,7 +1611,7 @@ def main(argv=None):
     ldg = ledger_mod.load_ledger(args.kb_root)
     onto = onto_mod.load_ontology(args.kb_root)
     vocab = onto_mod.load_state_vocab(args.kb_root)
-    findings = validate_ledger(ldg, onto, vocab)
+    findings = validate_ledger(ldg, onto, vocab, args.kb_root)
     for f in findings:
         print(fmt(f))
     if has_hard(findings):
@@ -1551,6 +1779,41 @@ def test_non_qualifying_evidence_source_refused(tmp_path):
         assert False
     except kb_commit.CommitRefused as e:
         assert e.reason == "ADMISSION_FAILED"
+
+
+def test_valid_format_but_unobtainable_artifact_refused(tmp_path):
+    """R3-02 负对照：64 位合法 sha 但工件文件不存在 → 不是合格证据。"""
+    ldg = V.seeded(tmp_path)
+    ghost = {"id": "ART:t:ghost", "type": "EvidenceArtifact",
+             "path": "does/not/exist.md", "sha256": "a" * 64, "role": "LESSON_DOC"}
+    lone = dict(fx.claim_zero_fill(), id="CLM:t:ghost", lifecycle_status="ACTIVE",
+                support_state="UNSUPPORTED")
+    plan = {"add_entities": [ghost, lone],
+            "add_relations": [{"from": "ART:t:ghost", "to": "CLM:t:ghost", "type": "SUPPORTS"}],
+            "support_updates": [{"id": "CLM:t:ghost", "field": "support_state",
+                                 "from": "UNSUPPORTED", "to": "SUPPORTED"}]}
+    try:
+        kb_commit._build_staged(ldg, plan, ONTO, VOCAB, kb_root=tmp_path)
+        assert False
+    except kb_commit.CommitRefused as e:
+        assert e.reason == "ADMISSION_FAILED"
+
+
+def test_obtainable_artifact_passes_admission(tmp_path):
+    import hashlib
+    ldg = V.seeded(tmp_path)
+    doc = tmp_path / "lesson.md"
+    doc.write_text("real lesson content\n", encoding="utf-8")
+    art = {"id": "ART:t:real", "type": "EvidenceArtifact", "path": "lesson.md",
+           "sha256": hashlib.sha256(doc.read_bytes()).hexdigest(), "role": "LESSON_DOC"}
+    lone = dict(fx.claim_zero_fill(), id="CLM:t:real", lifecycle_status="ACTIVE",
+                support_state="UNSUPPORTED")
+    plan = {"add_entities": [art, lone],
+            "add_relations": [{"from": "ART:t:real", "to": "CLM:t:real", "type": "SUPPORTS"}],
+            "support_updates": [{"id": "CLM:t:real", "field": "support_state",
+                                 "from": "UNSUPPORTED", "to": "SUPPORTED"}]}
+    staged = kb_commit._build_staged(ldg, plan, ONTO, VOCAB, kb_root=tmp_path)
+    assert staged.entities["CLM:t:real"]["support_state"] == "SUPPORTED"
 ```
 
 - [ ] **Step 2: Run to verify failure**
@@ -1562,9 +1825,11 @@ def test_non_qualifying_evidence_source_refused(tmp_path):
 import hashlib
 import json
 import sys
+from pathlib import Path
 
 import ledger as ledger_mod
 import ontology as onto_mod
+import path
 import validate as validate_mod
 
 EVIDENCE_REL = {"to_SUPPORTED": "SUPPORTS", "to_REFUTED": "REFUTES"}
@@ -1577,14 +1842,25 @@ class CommitRefused(Exception):
         self.reason, self.findings = reason, findings or []
 
 
-def _qualifies(src):
+def _art_obtainable(ent, kb_root=None):
+    """R3-02: recorded sha256 alone is not evidence — the file must exist and match."""
+    base = Path(kb_root) if kb_root is not None else path.kb_root()
+    apath = Path(ent.get("path", ""))
+    if not apath.is_absolute():
+        apath = base / apath
+    return apath.is_file() and hashlib.sha256(apath.read_bytes()).hexdigest() == ent.get("sha256")
+
+
+def _qualifies(src, kb_root=None):
     """qualifying_evidence predicate — frozen in kernel-contracts.transaction.admission."""
     t = src.get("type")
     if t == "MetricResult":
         return src.get("evidence_state") == "AVAILABLE"
     if t == "EvidenceArtifact":
         s = src.get("sha256")
-        return isinstance(s, str) and len(s) == 64 and all(c in _HEX64 for c in s)
+        if not (isinstance(s, str) and len(s) == 64 and all(c in _HEX64 for c in s)):
+            return False
+        return _art_obtainable(src, kb_root)
     if t == "LiteratureSource":
         return src.get("verify_state") == "VERIFIED"
     if t == "LeaderboardSnapshot":
@@ -1594,27 +1870,27 @@ def _qualifies(src):
     return False  # ExperimentRun / LearningResource 等不是合格证据源
 
 
-def _qualifying_evidence_edges(staged, claim_id, rel_type):
+def _qualifying_evidence_edges(staged, claim_id, rel_type, kb_root=None):
     out = []
     for r in staged.relations:
         if r["type"] == rel_type and r["to"] == claim_id:
             src = staged.entities.get(r["from"])
-            if src is not None and _qualifies(src):
+            if src is not None and _qualifies(src, kb_root):
                 out.append(r)
     return out
 
 
-def _check_admission(staged, claim_id, cur_state, frm_state=None, reinstate_basis=None):
+def _check_admission(staged, claim_id, cur_state, frm_state=None, reinstate_basis=None, kb_root=None):
     if cur_state == "VERIFIED":
         raise CommitRefused("VERIFIED_LOCKED_P1", [claim_id])
     if frm_state == "REFUTED" and cur_state == "SUPPORTED" and not reinstate_basis:
         raise CommitRefused("REINSTATE_BASIS_REQUIRED", [claim_id])
     edge = EVIDENCE_REL.get("to_" + cur_state)
-    if edge is not None and not _qualifying_evidence_edges(staged, claim_id, edge):
+    if edge is not None and not _qualifying_evidence_edges(staged, claim_id, edge, kb_root):
         raise CommitRefused("ADMISSION_FAILED", [f"{claim_id} needs qualifying {edge} edge"])
 
 
-def _build_staged(ldg, plan, onto, vocab):
+def _build_staged(ldg, plan, onto, vocab, kb_root=None):
     staged = ledger_mod.Ledger()
     staged.missing_files = list(ldg.missing_files)
     for eid, ent in ldg.entities.items():
@@ -1650,12 +1926,12 @@ def _build_staged(ldg, plan, onto, vocab):
         ent[field] = to
         if field == "support_state":
             _check_admission(staged, upd["id"], to, frm_state=frm,
-                             reinstate_basis=upd.get("reinstate_basis"))
+                             reinstate_basis=upd.get("reinstate_basis"), kb_root=kb_root)
 
     for cid in created_claims:  # 准入覆盖新建 Claim（PLAN-R2 B03-R2），在最终暂存全图上判定
-        _check_admission(staged, cid, staged.entities[cid].get("support_state"))
+        _check_admission(staged, cid, staged.entities[cid].get("support_state"), kb_root=kb_root)
 
-    findings = validate_mod.validate_ledger(staged, onto, vocab)
+    findings = validate_mod.validate_ledger(staged, onto, vocab, kb_root)
     hard = [validate_mod.fmt(f) for f in findings if f.severity == validate_mod.HARD]
     if hard:
         raise CommitRefused("VALIDATION_FAILED", hard)
@@ -1671,7 +1947,7 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-- [ ] **Step 4: Run to green** — 10 passed
+- [ ] **Step 4: Run to green** — 12 passed
 - [ ] **Step 5: Commit** — `feat(kb): commit semantics (transitions, evidence admission, ART immutability)`
 
 ---
@@ -1825,6 +2101,40 @@ def test_corrupt_marker_fails_closed(tmp_path):
         assert "CORRUPT_MARKER" in str(e)
 
 
+def test_subprocess_crash_mid_swap_recovers(tmp_path):
+    """R3-01：独立子进程在 swap 中途 os._exit —— 遗留失效锁 + 标记 + 部分新文件，
+    父进程 load 必须安全回收锁并按内容补完（不是 monkeypatch 崩溃）。"""
+    import subprocess
+    root = seeded_root(tmp_path)
+    plan = {"transaction_id": "tx-proc", "add_entities": [bare_claim()],
+            "add_relations": [], "support_updates": [],
+            "expected_base_sha": ledger.ledger_identity_sha(root)}
+    plan_path = root / "plan.json"
+    plan_path.write_text(json.dumps(plan), encoding="utf-8")
+    code = "\n".join([
+        "import json, os, sys",
+        "sys.path.insert(0, %r)" % str(ROOT / "scripts" / "kb"),
+        "import kb_commit",
+        "plan = json.load(open(%r, encoding='utf-8'))" % str(plan_path),
+        "real = kb_commit.ledger_mod.os_replace",
+        "n = {'c': 0}",
+        "def die(src, dst):",
+        "    n['c'] += 1",
+        "    if n['c'] == 3:",
+        "        os._exit(9)",
+        "    return real(src, dst)",
+        "kb_commit.ledger_mod.os_replace = die",
+        "kb_commit.apply_plan(plan, %r)" % str(root),
+    ])
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True)
+    assert proc.returncode == 9, proc.stderr.decode("utf-8", "replace")
+    assert (root / "kb" / "data" / ".lock").exists()  # dead process left its lock
+    ldg = ledger.load_ledger(root)  # stale lock reclaimed + swap completed by identity
+    assert "CLM:t:added" in ldg.entities
+    log = (root / "kb" / "data" / ".transactions.jsonl").read_text(encoding="utf-8")
+    assert "COMMITTED_RECOVERED" in log
+
+
 def test_abandoned_staging_discarded_on_load(tmp_path):
     root = seeded_root(tmp_path)
     before = ledger.ledger_identity_sha(root)
@@ -1875,7 +2185,7 @@ def _apply_locked(plan, kb_root, txid, d):
     onto = onto_mod.load_ontology(kb_root)
     vocab = onto_mod.load_state_vocab(kb_root)
     try:
-        staged = _build_staged(ldg, plan, onto, vocab)
+        staged = _build_staged(ldg, plan, onto, vocab, kb_root)
     except CommitRefused as e:
         return _result(previous, None, "REJECTED_PRE_COMMIT", e.reason, e.findings)
 
@@ -1936,7 +2246,7 @@ def main(argv=None):
 
 （`lock` / `_recover_locked` / `_load_unlocked` / `_tx_entry` / `os_replace` / `_log_tx` 均来自 T4a 的 ledger.py；apply_plan 在持锁内完成恢复→读取→校验→写入，期间无中间态可被其他读者观察。）
 
-- [ ] **Step 4: Run to green** — 8 passed；再跑全部 kb 测试
+- [ ] **Step 4: Run to green** — 9 passed；再跑全部 kb 测试
 - [ ] **Step 5: Commit** — `feat(kb): transactional commit with staging marker recovery + idempotent replay`
 
 ---
@@ -2378,11 +2688,14 @@ if __name__ == "__main__":
 证据身份：ART 的 sha256 在生成时对 lesson 文档实算；claim 的 SUPPORTED 由
 ART→CLM 的 SUPPORTS 边满足准入（kernel-contracts.transaction.admission）。
 主张边界（PLAN-R2 B03-R2）：ART 的 authority_scope 显式声明该文档只能支撑
-"lesson 记录的 LB 回执数字"，不支撑机制因果或未来任务适用性；recoverable_from=git
-表示历史版本可经 git 恢复（文档在版本控制中）。
+"lesson 记录的 LB 回执数字"，不支撑机制因果或未来任务适用性。版本身份（R3-02）：
+recoverable_from=git + revision=lesson 文档最后修改 commit 的 40 位对象 id（不可变）；
+validate 校验 sha256(git show revision:path) == 记录 sha256。seed 运行前提：该文档
+工作树与 revision 内容一致（git status 对该路径干净）。
 """
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -2393,6 +2706,16 @@ import kb_commit  # noqa: E402
 import ledger  # noqa: E402
 
 LESSON = ROOT / "docs" / "ml-agent-memory" / "lessons" / "store-sales-ffill-fix.md"
+LESSON_REL = "docs/ml-agent-memory/lessons/store-sales-ffill-fix.md"
+
+
+def _git_revision(rel):
+    out = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%H", "--", rel],
+                         capture_output=True, text=True)
+    rev = out.stdout.strip()
+    if out.returncode != 0 or len(rev) != 40:
+        raise SystemExit("cannot resolve git revision for %s: %s" % (rel, out.stderr.strip()))
+    return rev
 
 
 def build_plan():
@@ -2409,7 +2732,7 @@ def build_plan():
         {"id": "ART:store-sales:lesson-doc", "type": "EvidenceArtifact",
          "path": "docs/ml-agent-memory/lessons/store-sales-ffill-fix.md",
          "sha256": lesson_sha, "role": "LESSON_DOC",
-         "recoverable_from": "git",
+         "recoverable_from": "git", "revision": _git_revision(LESSON_REL),
          "authority_scope": "记录 2024-08-15 当天 LB 提交回执数字（v1 2.67192 / v2 2.83107 / v3 1.90248）；不支撑机制因果或未来任务适用性"},
         {"id": "PLAN:store-sales:v3", "type": "ExperimentPlan",
          "ir_ref": "unrecorded-pre-v0.11", "content_hash": "unrecorded"},
@@ -2502,12 +2825,16 @@ def test_real_seed_chain_complete_and_clean():
     assert ldg.entities["ART:store-sales:lesson-doc"]["sha256"] == art["sha256"]
     assert ldg.entities["ART:store-sales:lesson-doc"]["recoverable_from"] == "git"
     assert "不支撑" in ldg.entities["ART:store-sales:lesson-doc"]["authority_scope"]
+    rev = ldg.entities["ART:store-sales:lesson-doc"]["revision"]
+    assert len(rev) == 40 and all(c in "0123456789abcdef" for c in rev)
     chain = query.support_chain(ldg, "CLM:store-sales:ffill-fix")
     assert chain[0] == "CHAIN_STATUS: CHAIN_COMPLETE"
     assert query.default_visible_claim_ids(ldg) == ["CLM:store-sales:ffill-fix"]
 ```
 
 - [ ] **Step 3: 执行入库 + 端到端**
+
+> 前置：lesson 文档工作树干净（`git status --porcelain docs/ml-agent-memory/lessons/store-sales-ffill-fix.md` 为空）；否则 git revision blob 与工作树哈希不一致会被 validate HARD 拒绝（ART 不可变性的设计行为）。
 
 ```bash
 python scripts/kb/seed_store_sales.py     # 期望 {"committed": true, "state": "COMMITTED", ...}
@@ -2536,16 +2863,19 @@ python -m pytest tests/ -q                # 全仓绿（含既有套件）
 - [ ] 端到端证据链到达 ART（CHAIN_COMPLETE）
 - [ ] 独立构造同序账本 identity SHA 一致（order-independence 测试过）
 - [ ] 真实种子来源独立可复核（seed 脚本独立于夹具）
+- [ ] **R3-01**：失效锁安全回收（死进程锁回收/活锁不抢占/损坏锁 fail-closed）+ 独立子进程崩溃恢复（锁遗留、swap 中途 os._exit）测试通过
+- [ ] **R3-02**：ART 可取得性（合法格式但文件缺失的负对照被拒）+ git revision 不可变对象与 sha256 一致性校验测试通过
 - [ ] 现有 ExperimentIR / DecisionTrace / governance 测试无回归（`python -m pytest tests/ -q` 全绿）
 
 ## 后续计划（不变，逐期另文）
 
 Plan 2（P2 治理：13 规则映射+变异体+引文闸含 refresh_refs --check/--register-version）· Plan 3（P3 审计 D1–D6+语义层）· Plan 4（P4 belief+known_unknowns/actionable 视图）· Plan 5（P5 迁移 L0/L1/L2）· Plan 6（P6 AGENTS.md/MCP/F2-R）· Plan 7（P7 F2-P）。
 
-## Self-Review 记录（v2）
+## Self-Review 记录（v3.1）
 
 1. **Spec 覆盖**：P−1 五合同→T1/T2/T3；P0（校验器先行、kb_commit 事务+恢复+引用完整性+准入+ART 不可变）→T4a/T4b/T5a/T5b；P1（query/build 确定性+截断披露+contract bundle）→T8/T9；真实种子→T10。GPT PLAN-R1 B01→T7（staging/marker/recovery/idempotency/中断测试）；B02→ontology.ref_fields+T5b REF_* 检查；B03→kernel-contracts.admission+T6 测试；B04→T10 独立脚本+ART 实哈希+SUPPORTED 准入路径。I01 拆检查点→任务重排为 10 个；I02→kernel-contracts.json+manifest-v1+contract_bundle；I03 负例电池→分散进 T4a/T4b/T6/T7/T8 测试（严格解析/重复键/NaN/前缀/环/顺序无关/ART 冲突/准入/中断/重放/环截断/空账本/截断披露）；I04→三视图+CHAIN_STATUS；I05→字段引用提前到 P0，known_unknowns→P4（claims --unsupported 作为 P1 替代已含）；I06→三类输入；I07→Release Gate。
 2. **占位符**：无 TBD；所有代码步全文给出。
 3. **一致性**：`ledger_identity_sha`/`identity_from_bytes`/`serialize`/`recover`/`os_replace`/`_log_tx` 命名在 T4a/T5a/T5b/T7/T9 一致；`CommitRefused.reason` 词汇与 kernel-contracts.transaction 一致；`apply_plan` 返回 `state` 词表 = 契约 states。
 4. **Review Focus**：各项落测（T4 严格解析三测+损坏标记 fail-closed+不可恢复混合态 fail-closed+stdlib 守护；T6 准入 7 测含新建实体与不合格证据源；T7 中断恢复/满替换后日志前崩溃补记/同 txid 不同内容拒绝/幂等重放/损坏标记；T8 三态+CHAIN_NOTE 声明+环截断）。
 5. **v3 关闭（GPT PLAN-R2 + advisor）**：B01-R2→`_recover_locked` 内容 identity 判定+双 manifest（previous_sha/new manifest）逐文件 sha 校验+fail-closed+LOCK 串行化+同 txid plan_digest 绑定+持久化顺序；B03-R2→`_check_admission` 覆盖 add_entities 新建 Claim+`_qualifies` 谓词+CHAIN_NOTE+ART authority_scope/recoverable_from；advisor 回执窗口→`test_crash_after_full_swap_before_log_recovers_committed`；tx-log 状态词表、marker 字段、恢复规则全部冻进 kernel-contracts.transaction。
+6. **v3.1 关闭（GPT PLAN-R3 AUTHORIZED）**：R3-01→lock 记录 {pid, started}、死进程/start-token 不匹配才可回收（原子 rename）、活锁与损坏锁 fail-closed、`KB_LOCK_TIMEOUT`、持久化保证范围（进程崩溃=保证/断电=不保证）冻进 kernel-contracts；独立子进程崩溃测试两处（T4a 锁遗留、T7 swap 中途 os._exit）。R3-02→`_art_obtainable` 进入 `_qualifies(EvidenceArtifact)`；validate HARD ART_UNOBTAINABLE/ART_SHA_MISMATCH/ART_REVISION_MISSING/ART_REVISION_MISMATCH + git blob sha 一致性；种子 ART 绑定 lesson 最后修改 commit `revision`；负对照测试（合法 sha 但文件缺失）两处。
