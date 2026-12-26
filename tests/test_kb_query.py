@@ -32,6 +32,16 @@ def test_three_views(tmp_path):
     assert query.default_visible_claim_ids(ldg) == ["CLM:store-sales:ffill-fix"]
 
 
+def test_active_refuted_claim_hidden_from_default_view(tmp_path):
+    """ACTIVE 但 support_state=REFUTED 的主张：在 active 视图、不在默认可见视图。"""
+    ldg = seeded(tmp_path)
+    ent = dict(fx.claim_zero_fill(), id="CLM:t:active-refuted",
+               lifecycle_status="ACTIVE", support_state="REFUTED")
+    ldg.add_entity(ent, "knowledge")
+    assert "CLM:t:active-refuted" in query.active_claim_ids(ldg)
+    assert "CLM:t:active-refuted" not in query.default_visible_claim_ids(ldg)
+
+
 def test_chain_status_and_walk(tmp_path):
     ldg = seeded(tmp_path)
     lines = query.support_chain(ldg, "CLM:store-sales:ffill-fix")

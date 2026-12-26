@@ -92,6 +92,32 @@ def _read_rows(f, strict=True):
     return rows
 
 
+def _read_bytes_retry(p, attempts=100):
+    """Windows gives transient PermissionError while another process renames/unlinks a
+    lock file; retry briefly. Returns None when the file is gone."""
+    for _ in range(attempts):
+        try:
+            return p.read_bytes()
+        except FileNotFoundError:
+            return None
+        except PermissionError:
+            time.sleep(0.01)
+    raise LedgerError(f"LOCK_READ_FAILED {p.name}")
+
+
+def _unlink_retry(p, attempts=100):
+    """True when removed (or already gone); False when still locked after retries."""
+    for _ in range(attempts):
+        try:
+            p.unlink()
+            return True
+        except FileNotFoundError:
+            return True  # already gone (e.g. reclaimed externally) — nothing to do
+        except PermissionError:
+            time.sleep(0.01)
+    return False
+
+
 class _Lock:
     def __init__(self, lf):
         self._lf = lf
@@ -100,10 +126,10 @@ class _Lock:
         return self
 
     def __exit__(self, *exc):
-        try:
-            self._lf.unlink()
-        except FileNotFoundError:
-            pass  # lock already removed (e.g. reclaimed externally) — nothing to release
+        # 存活持有者的锁不可能被合法置换（回收需通过内容校验 + .lock.reclaim 守卫，
+        # 且仅当属主已死/start-token 不匹配才判失效），故直接 unlink 不会误删他人锁。
+        if not _unlink_retry(self._lf):
+            raise LedgerError(f"LOCK_RELEASE_FAILED {self._lf.name}")
 
 
 def _k32():
@@ -188,13 +214,13 @@ def _try_create_lock(d, lf, payload):
         try:
             os.link(str(tmp), str(lf))
             return True
-        except FileExistsError:
-            return False
+        except (FileExistsError, PermissionError):
+            return False  # exists, or transient Windows sharing conflict -> retry later
         except OSError:
             pass  # 文件系统不支持硬链接 → 走 O_EXCL 回退
         try:
             fd = os.open(str(lf), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except FileExistsError:
+        except (FileExistsError, PermissionError):
             return False
         try:
             os.write(fd, payload.encode("utf-8"))
@@ -219,25 +245,19 @@ def _reclaim_stale_lock(lf, judged_raw):
         return False  # another reclaimer already moved it
     except PermissionError:
         return False  # Windows: file held open by a reader right now -> transient, retry
-    try:
-        with open(stale_path, "rb") as fh:
-            moved = fh.read()
-    except OSError:
+    moved = _read_bytes_retry(Path(stale_path))
+    if moved is None:
         moved = b""
     if moved != judged_raw:
         try:
             os.link(stale_path, str(lf))  # 原子放回；lf 若已被再次占用则 fail-closed
         except OSError:
             raise LedgerError("RECLAIM_RACE")
-        try:
-            os.unlink(stale_path)
-        except FileNotFoundError:
-            pass  # 已被并发回收者清理（放回已完成，无害）
+        if not _unlink_retry(Path(stale_path)):
+            raise LedgerError(f"LOCK_RELEASE_FAILED {Path(stale_path).name}")
         return False
-    try:
-        os.unlink(stale_path)
-    except FileNotFoundError:
-        pass  # 已被并发回收者清理（旧锁文件已移走，无害）
+    if not _unlink_retry(Path(stale_path)):
+        raise LedgerError(f"LOCK_RELEASE_FAILED {Path(stale_path).name}")
     return True
 
 
@@ -251,9 +271,8 @@ def _try_reclaim(kb_root, d, lf, payload):
     judged-stale lock cannot change owner between check and rename."""
     guard = d / _RECLAIM_NAME
     if guard.exists():
-        try:
-            guard_raw = guard.read_bytes()
-        except FileNotFoundError:
+        guard_raw = _read_bytes_retry(guard)
+        if guard_raw is None:
             return
         if _lock_is_stale(guard, guard_raw):  # 持回收互斥者崩溃 → 按同一规则回收它
             _reclaim_stale_lock(guard, guard_raw)
@@ -261,17 +280,12 @@ def _try_reclaim(kb_root, d, lf, payload):
     if not _try_create_lock(d, guard, payload):
         return
     try:
-        try:
-            raw = lf.read_bytes()
-            if _lock_is_stale(lf, raw):
-                _reclaim_stale_lock(lf, raw)
-        except FileNotFoundError:
-            pass  # lock already released — nothing to reclaim
+        raw = _read_bytes_retry(lf)
+        if raw is not None and _lock_is_stale(lf, raw):
+            _reclaim_stale_lock(lf, raw)
     finally:
-        try:
-            guard.unlink()
-        except FileNotFoundError:
-            pass  # guard already removed by a crash-recovery path — harmless
+        if not _unlink_retry(guard):
+            raise LedgerError(f"LOCK_RELEASE_FAILED {guard.name}")
 
 
 def lock(kb_root=None):
@@ -286,11 +300,10 @@ def lock(kb_root=None):
     while True:
         if _try_create_lock(d, lf, payload):
             return _Lock(lf)
-        try:
-            raw = lf.read_bytes()
-            stale = _lock_is_stale(lf, raw)
-        except FileNotFoundError:
+        raw = _read_bytes_retry(lf)
+        if raw is None:
             continue  # released meanwhile
+        stale = _lock_is_stale(lf, raw)
         if stale:
             _try_reclaim(kb_root, d, lf, payload)
             time.sleep(0.01)

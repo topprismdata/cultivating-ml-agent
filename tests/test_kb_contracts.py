@@ -31,6 +31,9 @@ def test_kernel_contracts_sections():
     assert "per_file_target_sha256" in rec["verify"]
     assert tx["lock"]["path"] == "kb/data/.lock"
     assert "stale" in tx["lock"] and "NEVER force-delete" in tx["lock"]["stale"]
+    assert tx["lock"]["guard"]["path"] == "kb/data/.lock.reclaim"
+    assert "only the guard holder" in tx["lock"]["guard"]["policy"]
+    assert "RECLAIM_RACE" in tx["lock"]["changed_owner"]
     assert tx["durability_scope"]["process_crash"].startswith("GUARANTEED")
     assert "NOT_GUARANTEED" in tx["durability_scope"]["power_loss"]
     assert tx["marker_fields"] == ["transaction_id", "plan_digest", "previous_sha", "new_sha", "staging", "files"]

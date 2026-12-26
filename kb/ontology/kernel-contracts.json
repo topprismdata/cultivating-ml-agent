@@ -22,8 +22,14 @@
     "tx_log_statuses": {"committed": ["COMMITTED", "COMMITTED_RECOVERED"], "rolled_back": ["ROLLED_BACK_INCOMPLETE_STAGING"], "committed_prefix": "COMMITTED"},
     "lock": {
       "path": "kb/data/.lock",
-      "acquire": "O_CREAT|O_EXCL; write JSON {pid, started}; timeout KB_LOCK_TIMEOUT (default 5s) -> LOCK_TIMEOUT",
-      "stale": "owner pid not alive OR start-token mismatch (same host); reclaim by atomic rename to .lock.stale-<pid> then unlink then retry; NEVER force-delete a live or unidentified lock",
+      "acquire": "atomic create: write full JSON {pid, started} to .lock.tmp-<pid> then os.link to .lock (O_CREAT|O_EXCL fallback where hard links are unsupported); timeout KB_LOCK_TIMEOUT (default 5s) -> LOCK_TIMEOUT",
+      "stale": "owner pid not alive OR start-token mismatch (same host); reclaim NEVER force-deletes a live or unidentified lock: only the .lock.reclaim guard holder may rename the lock to .lock.stale-<pid>, verify moved bytes == judged-stale bytes, then unlink",
+      "guard": {
+        "path": "kb/data/.lock.reclaim",
+        "policy": "only the guard holder may rename/reclaim a stale lock; guard itself is reclaimed by the same content-verified stale rule when its holder died; while the guard is held no acquirer can create a fresh lock and no other reclaimer can rename"
+      },
+      "changed_owner": "if moved bytes != judged-stale bytes the lock is restored via atomic hard link and never deleted; restore failure -> FAIL_CLOSED RECLAIM_RACE",
+      "transient_windows_conflicts": "PermissionError while reading/creating/unlinking/renaming lock files is retried (short bounded loop); persistent failure -> FAIL_CLOSED LOCK_READ_FAILED / LOCK_RELEASE_FAILED",
       "corrupt_lock": "FAIL_CLOSED (CORRUPT_LOCK; manual clear after confirming no writer)"
     },
     "durability_scope": {
