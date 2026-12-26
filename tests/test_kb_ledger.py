@@ -122,8 +122,8 @@ def test_unrecoverable_mixed_state_fails_closed(tmp_path):
 def test_stdlib_only_imports():
     import ast
     allowed = {"hashlib", "json", "shutil", "sys", "pathlib", "re", "os", "argparse", "time",
-               "ctypes", "collections", "path", "ledger", "kb_commit", "ontology", "validate",
-               "query", "build"}
+               "ctypes", "subprocess", "collections", "path", "ledger", "kb_commit", "ontology",
+               "validate", "query", "build"}
     for py in sorted((ROOT / "scripts" / "kb").glob("*.py")):
         tree = ast.parse(py.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
