@@ -30,16 +30,27 @@ def _check_cycles(ldg, out):
     graph = {}
     for rel in ldg.relations:
         if rel["type"] in CYCLE_RELS:
-            graph.setdefault(rel["from"], []).append(rel["to"])
+            graph.setdefault(rel["from"], []).append((rel["to"], rel["type"]))
+    done = set()
     for start in sorted(graph):
-        seen, stack = set(), [start]
+        if start in done:
+            continue
+        onstack, stack = set(), [(start, "")]
         while stack:
-            node = stack.pop()
-            if node in seen:
-                out.append(Finding(HARD, "REL_CYCLE", f"{CYCLE_RELS[0]} cycle at {node}"))
+            node, via = stack.pop()
+            if via is None:  # 收尾标记：离开节点，从递归栈移除
+                onstack.discard(node)
+                done.add(node)
+                continue
+            if node in onstack:
+                out.append(Finding(HARD, "REL_CYCLE", f"{via} cycle at {node}"))
                 return
-            seen.add(node)
-            stack.extend(graph.get(node, []))
+            if node in done:
+                continue  # 已完成的子树：菱形合流不是环
+            onstack.add(node)
+            stack.append((node, None))
+            for nxt, rel_type in graph.get(node, []):
+                stack.append((nxt, rel_type))
 
 
 def _check_artifacts(ldg, kb_root, out):

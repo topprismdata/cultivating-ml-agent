@@ -41,6 +41,17 @@ def test_empty_ledger_safe(tmp_path):
     assert "| Claim | 0 |" in md and md == build.render_graph_md(ledger.load_ledger(tmp_path), ONTO)
 
 
+def test_contract_bundle_and_identity_follow_kb_root(tmp_path):
+    import shutil
+    import ledger
+    ldg = Q.seeded(tmp_path)
+    shutil.copytree(ROOT / "kb" / "ontology", tmp_path / "kb" / "ontology")
+    md = build.render_graph_md(ldg, ONTO, kb_root=tmp_path)
+    assert ledger.ledger_identity_sha(tmp_path) in md
+    assert build._contract_bundle_sha(tmp_path) in md
+    assert ledger.ledger_identity_sha(tmp_path) != ledger.ledger_identity_sha()
+
+
 def test_contract_bundle_recorded(tmp_path):
     ldg = Q.seeded(tmp_path)
     md = build.render_graph_md(ldg, ONTO)

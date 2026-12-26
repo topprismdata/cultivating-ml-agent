@@ -75,6 +75,19 @@ def test_supersedes_cycle(tmp_path):
     assert "REL_CYCLE" in codes(val.validate_ledger(ldg, ONTO, VOCAB))
 
 
+def test_supersedes_diamond_is_not_a_cycle(tmp_path):
+    """无环菱形 DAG（合流）不得被误报 REL_CYCLE。"""
+    ldg = seeded(tmp_path)
+    base = {"type": "Claim", "claim_type": "MECHANISM_CLAIM",
+            "scope_ref": "SCP:store-sales:ffill-fix", "limitations": "t",
+            "lifecycle_status": "ACTIVE", "support_state": "UNSUPPORTED"}
+    for n in ("a", "b", "c", "d"):
+        ldg.add_entity(dict(base, id=f"CLM:d:{n}", statement=n), "knowledge")
+    for frm, to in (("a", "b"), ("a", "c"), ("b", "d"), ("c", "d")):
+        ldg.add_relation({"from": f"CLM:d:{frm}", "to": f"CLM:d:{to}", "type": "SUPERSEDES"})
+    assert "REL_CYCLE" not in codes(val.validate_ledger(ldg, ONTO, VOCAB))
+
+
 def test_dup_rel_self_loop_missing_endpoint(tmp_path):
     ldg = seeded(tmp_path)
     ldg.add_relation({"from": "RES:store-sales:v3", "to": "CLM:store-sales:ffill-fix", "type": "SUPPORTS"})

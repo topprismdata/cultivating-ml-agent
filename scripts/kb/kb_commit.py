@@ -139,6 +139,13 @@ def _apply_locked(plan, kb_root, txid, d):
         return {"committed": True, "state": "COMMITTED_IDEMPOTENT", "reason": None,
                 "previous_sha": logged["previous_sha"], "new_sha": logged["new_sha"], "findings": []}
     ledger_mod._recover_locked(kb_root)
+    # 恢复可能刚补记 COMMITTED_RECOVERED（回执丢失窗口）——必须在 BASE_SHA 检查前重新查账
+    logged = ledger_mod._tx_entry(d, txid)
+    if logged:
+        if logged.get("plan_digest") != digest:
+            return _result(logged.get("previous_sha"), None, "REJECTED_PRE_COMMIT", "TXID_REUSE_CONFLICT")
+        return {"committed": True, "state": "COMMITTED_IDEMPOTENT", "reason": None,
+                "previous_sha": logged["previous_sha"], "new_sha": logged["new_sha"], "findings": []}
     previous = ledger_mod.ledger_identity_sha(kb_root)
     if plan.get("expected_base_sha") != previous:
         return _result(previous, None, "REJECTED_PRE_COMMIT", "BASE_SHA_CONFLICT")

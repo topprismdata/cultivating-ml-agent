@@ -20,7 +20,7 @@ def _contract_bundle_sha(kb_root=None):
     return hashlib.sha256(blob).hexdigest()
 
 
-def render_graph_md(ldg, onto):
+def render_graph_md(ldg, onto, kb_root=None):
     lines = ["# KB Graph", ""]
     tc = Counter(e["type"] for e in ldg.entities.values())
     lines += ["## Entities", "", "| type | count |", "|---|---|"]
@@ -35,8 +35,8 @@ def render_graph_md(ldg, onto):
               f"Showing first {SAMPLE_N} of {len(visible)} default-visible claims", ""]
     for cid in visible[:SAMPLE_N]:
         lines += ["```text"] + query.support_chain(ldg, cid) + ["```", ""]
-    lines += ["## Contracts", "", f"contract_bundle_sha256: {_contract_bundle_sha()}",
-              "", f"ledger_identity_sha256: {ledger_mod.ledger_identity_sha()}", ""]
+    lines += ["## Contracts", "", f"contract_bundle_sha256: {_contract_bundle_sha(kb_root)}",
+              "", f"ledger_identity_sha256: {ledger_mod.ledger_identity_sha(kb_root)}", ""]
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -56,7 +56,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     ldg = ledger_mod.load_ledger(args.kb_root)
     onto = onto_mod.load_ontology(args.kb_root)
-    graph, growth = render_graph_md(ldg, onto), render_growth_md(ldg)
+    graph, growth = render_graph_md(ldg, onto, args.kb_root), render_growth_md(ldg)
     if args.write:
         gen = path.generated_dir() if args.kb_root is None else Path(args.kb_root) / "kb" / "generated"
         gen.mkdir(parents=True, exist_ok=True)

@@ -113,6 +113,35 @@ def test_crash_after_full_swap_before_log_recovers_committed(tmp_path, monkeypat
     assert r["state"] == "COMMITTED_IDEMPOTENT"
 
 
+def test_replay_after_receipt_loss_window_without_load(tmp_path, monkeypatch):
+    """回执丢失窗口后的第一次重放（中间没有 load_ledger）必须幂等成功，不得 BASE_SHA_CONFLICT。"""
+    root = seeded_root(tmp_path)
+    plan = {"transaction_id": "tx-receipt", "add_entities": [bare_claim()],
+            "add_relations": [], "support_updates": [],
+            "expected_base_sha": ledger.ledger_identity_sha(root)}
+
+    def boom(d, entry):
+        raise OSError("simulated crash before tx log append")
+
+    monkeypatch.setattr(kb_commit.ledger_mod, "_log_tx", boom)
+    raised = False
+    try:
+        kb_commit.apply_plan(plan, root)
+    except OSError:
+        raised = True
+    assert raised
+    monkeypatch.undo()
+    # 直接重放：恢复在同一调用内补记 COMMITTED_RECOVERED，必须按幂等返回
+    r = kb_commit.apply_plan(plan, root)
+    assert r["state"] == "COMMITTED_IDEMPOTENT" and r["committed"] is True
+    assert r["new_sha"] == ledger.ledger_identity_sha(root)
+    # 同 txid 不同内容仍必须被拒（同一回执窗口内）
+    other = dict(fx.claim_ffill(), id="CLM:t:other", statement="different content",
+                 support_state="UNSUPPORTED")
+    r2 = kb_commit.apply_plan(dict(plan, add_entities=[bare_claim(), other]), root)
+    assert r2["state"] == "REJECTED_PRE_COMMIT" and r2["reason"] == "TXID_REUSE_CONFLICT"
+
+
 def test_txid_reuse_with_different_content_refused(tmp_path):
     root = seeded_root(tmp_path)
     plan = {"transaction_id": "tx-5", "add_entities": [bare_claim()],
