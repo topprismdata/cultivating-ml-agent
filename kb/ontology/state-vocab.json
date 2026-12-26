@@ -1,0 +1,40 @@
+{
+  "version": "1.0.0",
+  "frozen_at": "2026-12-26",
+  "lifecycle_status": {
+    "values": ["ACTIVE", "SUPERSEDED", "RETRACTED", "ARCHIVED"],
+    "transitions": {
+      "ACTIVE": ["SUPERSEDED", "RETRACTED", "ARCHIVED"],
+      "SUPERSEDED": [],
+      "RETRACTED": [],
+      "ARCHIVED": []
+    }
+  },
+  "epistemic_status": {
+    "values": ["NOT_ESTABLISHED", "SELF_REVIEWED", "CROSS_MODEL_CHALLENGED", "INDEPENDENTLY_VERIFIED"]
+  },
+  "support_state": {
+    "values": ["UNSUPPORTED", "SUPPORTED", "VERIFIED", "REFUTED"],
+    "transitions": {
+      "UNSUPPORTED": ["SUPPORTED", "REFUTED"],
+      "SUPPORTED": ["VERIFIED", "REFUTED", "UNSUPPORTED"],
+      "VERIFIED": ["REFUTED", "SUPPORTED"],
+      "REFUTED": ["SUPPORTED", "UNSUPPORTED"]
+    }
+  },
+  "claim_type": ["PERFORMANCE_CLAIM", "METHODOLOGY_EFFECTIVENESS_CLAIM", "DATA_PROPERTY_CLAIM", "MECHANISM_CLAIM", "APPLICABILITY_CLAIM"],
+  "evidence_state": ["AVAILABLE", "UNSUPPORTED", "UNAVAILABLE", "STALE", "INVALID", "UNKNOWN"],
+  "submission_purpose": ["OFFICIAL", "TECHNICAL_VERIFICATION"],
+  "run_kind": ["PLANNED", "EXECUTED", "RECONSTRUCTED"],
+  "governance_status": ["DRAFT", "SOPCandidate", "PILOT_TESTED", "PROJECT_VALIDATED", "ACTIVE"],
+  "derivation_type": ["DIRECT_FINDING", "AUTHOR_INTERPRETATION", "CROSS_DOMAIN_INFERENCE", "ENGINEERING_HYPOTHESIS"],
+  "verify_state": ["VERIFIED", "IDENTIFIER_MISMATCH", "NOT_FOUND", "UNVERIFIED_BLOCKED"],
+  "lit_audit_mapping": {
+    "FOUND": "VERIFIED",
+    "MISMATCH": "IDENTIFIER_MISMATCH",
+    "NOT_FOUND": "NOT_FOUND",
+    "BLOCKED": "UNVERIFIED_BLOCKED",
+    "BAD_KEY": "UNVERIFIED_BLOCKED",
+    "NO_INDEX": "UNVERIFIED_BLOCKED"
+  }
+}

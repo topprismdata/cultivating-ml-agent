@@ -1,0 +1,5 @@
+.staging-*
+.commit-*
+.transactions.jsonl
+.lock
+.lock.stale-*
