@@ -115,9 +115,95 @@ def _build_staged(ldg, plan, onto, vocab, kb_root=None):
     return staged
 
 
-def main(argv=None):  # CLI 在 Task 7 补全持久化后启用
-    print("persistence lands in Task 7")
-    return 2
+def plan_digest(plan):
+    """同 transaction_id 必须绑定相同事务内容摘要（plan 去 expected_base_sha）。"""
+    body = {k: v for k, v in plan.items() if k != "expected_base_sha"}
+    return hashlib.sha256(ledger_mod.dumps(body).encode("utf-8")).hexdigest()
+
+
+def apply_plan(plan, kb_root=None):
+    txid = plan.get("transaction_id")
+    if not txid:
+        return _result(None, None, "REJECTED_PRE_COMMIT", "TXID_REQUIRED")
+    d = ledger_mod._data(kb_root)
+    with ledger_mod.lock(kb_root):
+        return _apply_locked(plan, kb_root, txid, d)
+
+
+def _apply_locked(plan, kb_root, txid, d):
+    digest = plan_digest(plan)
+    logged = ledger_mod._tx_entry(d, txid)
+    if logged:
+        if logged.get("plan_digest") != digest:
+            return _result(logged.get("previous_sha"), None, "REJECTED_PRE_COMMIT", "TXID_REUSE_CONFLICT")
+        return {"committed": True, "state": "COMMITTED_IDEMPOTENT", "reason": None,
+                "previous_sha": logged["previous_sha"], "new_sha": logged["new_sha"], "findings": []}
+    ledger_mod._recover_locked(kb_root)
+    previous = ledger_mod.ledger_identity_sha(kb_root)
+    if plan.get("expected_base_sha") != previous:
+        return _result(previous, None, "REJECTED_PRE_COMMIT", "BASE_SHA_CONFLICT")
+
+    ldg = ledger_mod._load_unlocked(kb_root)  # 已持锁 + 已恢复
+    onto = onto_mod.load_ontology(kb_root)
+    vocab = onto_mod.load_state_vocab(kb_root)
+    try:
+        staged = _build_staged(ldg, plan, onto, vocab, kb_root)
+    except CommitRefused as e:
+        return _result(previous, None, "REJECTED_PRE_COMMIT", e.reason, e.findings)
+
+    payloads = ledger_mod.serialize(staged)
+    new_sha = ledger_mod.identity_from_bytes(payloads)
+    if ledger_mod.ledger_identity_sha(kb_root) != previous:  # TOCTOU 收窄
+        return _result(previous, None, "REJECTED_PRE_COMMIT", "BASE_MOVED")
+
+    staging = d / (".staging-" + txid)
+    staging.mkdir(parents=True, exist_ok=True)
+    files = []
+    for stem in ledger_mod.FILES:
+        raw = payloads[stem].encode("utf-8")
+        with (staging / f"{stem}.jsonl").open("wb") as fh:
+            fh.write(raw)
+        files.append({"name": f"{stem}.jsonl", "bytes": len(raw),
+                      "sha256": hashlib.sha256(raw).hexdigest()})
+    marker = {"transaction_id": txid, "plan_digest": digest, "previous_sha": previous,
+              "new_sha": new_sha, "staging": staging.name, "files": files}
+    with (d / (".commit-" + txid + ".json")).open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(ledger_mod.dumps(marker))
+
+    try:
+        for stem in ledger_mod.FILES:
+            ledger_mod.os_replace(staging / f"{stem}.jsonl", d / f"{stem}.jsonl")
+    except OSError:
+        return _result(previous, None, "INTERRUPTED_PENDING_RECOVERY", "SWAP_INTERRUPTED")
+    ledger_mod._log_tx(d, {"transaction_id": txid, "plan_digest": digest, "previous_sha": previous,
+                           "new_sha": new_sha, "status": "COMMITTED"})
+    (d / (".commit-" + txid + ".json")).unlink()
+    import shutil as _sh
+    _sh.rmtree(staging, ignore_errors=True)
+    return {"committed": True, "state": "COMMITTED", "reason": None,
+            "previous_sha": previous, "new_sha": new_sha, "findings": []}
+
+
+def _result(previous, new, state, reason=None, findings=None):
+    return {"committed": state in ("COMMITTED", "COMMITTED_IDEMPOTENT"), "state": state,
+            "reason": reason, "previous_sha": previous, "new_sha": new, "findings": findings or []}
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--plan", required=True)
+    ap.add_argument("--expected-sha", required=True)
+    ap.add_argument("--kb-root", default=None)
+    args = ap.parse_args(argv)
+    with open(args.plan, encoding="utf-8") as fh:
+        plan = json.load(fh)
+    plan["expected_base_sha"] = args.expected_sha
+    result = apply_plan(plan, args.kb_root)
+    print(ledger_mod.dumps({k: v for k, v in result.items()}))
+    for f in result["findings"]:
+        print(f)
+    return 0 if result["committed"] else 1
 
 
 if __name__ == "__main__":
