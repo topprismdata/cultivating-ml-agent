@@ -5,11 +5,11 @@
 | type | count |
 |---|---|
 | Authority | 0 |
-| Claim | 14 |
+| Claim | 15 |
 | Competition | 1 |
 | DatasetSnapshot | 2 |
 | Decision | 0 |
-| EvidenceArtifact | 25 |
+| EvidenceArtifact | 27 |
 | ExperimentPlan | 6 |
 | ExperimentRun | 6 |
 | FeatureSet | 1 |
@@ -19,32 +19,41 @@
 | LiteratureSource | 5 |
 | MLTask | 1 |
 | MetricDefinition | 2 |
-| MetricResult | 12 |
+| MetricResult | 13 |
 | ModelAsset | 0 |
 | PolicyAsset | 0 |
 | Scope | 2 |
 | Skill | 8 |
-| Submission | 4 |
+| Submission | 5 |
 | ValidationProtocol | 3 |
 
 ## Relations
 
 | type | count |
 |---|---|
-| APPLIES_TO | 26 |
+| APPLIES_TO | 27 |
 | DEPENDS_ON | 21 |
-| DERIVED_FROM | 3 |
+| DERIVED_FROM | 4 |
 | EVOLVED_INTO | 0 |
-| MEASURED_UNDER | 17 |
+| MEASURED_UNDER | 19 |
 | PRODUCES | 22 |
 | REFUTES | 1 |
 | SUPERSEDES | 0 |
-| SUPPORTS | 39 |
+| SUPPORTS | 44 |
 | YIELDS_KNOWLEDGE | 3 |
 
 ## Sample evidence chains
 
-Showing first 3 of 13 default-visible claims
+Showing first 3 of 14 default-visible claims
+
+```text
+CHAIN_STATUS: CHAIN_INCOMPLETE
+CHAIN_SOURCE CLM:playground:public-lb-leak-band [statement=Kaggle Playground 系合成赛的 public LB 顶部分数段常被 '从公开分数反推 public 标签'的泄漏提交占据（NARWHAL 类）；诚实解的 public 上限显著低于顶部显示分数，private 榜大幅重排。排名目标必须以 private 口径设定，验证一律信 OOF（同折协议）不信 public 名次]
+  <-SUPPORTS-- LB:s6e12:public-2026-12-27
+  <-SUPPORTS-- LIT:s6e12:lucasbnas435-repo [identifier=https://github.com/Lucasbnas435/kaggle-predicting-employee-attrition verify_state=VERIFIED]
+  <-SUPPORTS-- RES:s6e12:v1-lb [evidence_state=AVAILABLE protocol_ref=VAL:s6e12:public-lb value=0.83717]
+  ARTIFACT LIT:s6e12:lucasbnas435-repo [identifier=https://github.com/Lucasbnas435/kaggle-predicting-employee-attrition verify_state=VERIFIED]
+```
 
 ```text
 CHAIN_STATUS: CHAIN_INCOMPLETE
@@ -68,16 +77,8 @@ CHAIN_SOURCE CLM:s6e12:dataset-properties [statement=S6E12 数据性质：target
 CHAIN_NOTE: 结构完整到达证据工件（sha256 引用）；不代表工件内容已独立核验
 ```
 
-```text
-CHAIN_STATUS: CHAIN_COMPLETE
-CHAIN_SOURCE CLM:s6e12:external-origin [statement=S6E12 数据由 uditjain13/employee-attrition-and-hr-analytics-2026 合成（特征分布接近但不完全相同）；原始数据 ~700KB 单 csv，可作为外部样本/先验候选来源，需先核对分布差异]
-  <-SUPPORTS-- ART:s6e12:original-dataset-doc [path=runs/s6e12-attrition/knowledge/original_dataset.md role=ANALYSIS sha256=7ed63a11c7adec3a9cafc623fec23829f6fbcc8c0c260d6412d4827c55f4cbac]
-  ARTIFACT ART:s6e12:original-dataset-doc [path=runs/s6e12-attrition/knowledge/original_dataset.md role=ANALYSIS sha256=7ed63a11c7adec3a9cafc623fec23829f6fbcc8c0c260d6412d4827c55f4cbac]
-CHAIN_NOTE: 结构完整到达证据工件（sha256 引用）；不代表工件内容已独立核验
-```
-
 ## Contracts
 
-contract_bundle_sha256: 4a46b13ac699b24f41d9dd0f13cbf1d1af0473745d135f959a5cfad99c07a56c
+contract_bundle_sha256: 0b085204b010fec7654b481dd112a6866722affa059ae53757236b7ebd581b93
 
-ledger_identity_sha256: e7bdd704cf99fb3d93944986723d751c54e8dea09b14f936c510b2175f20f392
+ledger_identity_sha256: 224cc62bb0cff095a955c2a60f1dca187fe7f6c0af8e04c842f1204fb1b746c6

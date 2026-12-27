@@ -2,5 +2,6 @@
 
 | doc | entities |
 |---|---|
-| s6e12 | 89 |
+| playground | 1 |
+| s6e12 | 93 |
 | store-sales | 11 |
