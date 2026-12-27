@@ -5,46 +5,46 @@
 | type | count |
 |---|---|
 | Authority | 0 |
-| Claim | 12 |
+| Claim | 14 |
 | Competition | 1 |
 | DatasetSnapshot | 2 |
 | Decision | 0 |
-| EvidenceArtifact | 17 |
-| ExperimentPlan | 5 |
-| ExperimentRun | 5 |
+| EvidenceArtifact | 25 |
+| ExperimentPlan | 6 |
+| ExperimentRun | 6 |
 | FeatureSet | 1 |
-| Hypothesis | 3 |
-| LeaderboardSnapshot | 1 |
+| Hypothesis | 4 |
+| LeaderboardSnapshot | 2 |
 | LearningResource | 2 |
 | LiteratureSource | 5 |
 | MLTask | 1 |
 | MetricDefinition | 2 |
-| MetricResult | 11 |
+| MetricResult | 12 |
 | ModelAsset | 0 |
 | PolicyAsset | 0 |
 | Scope | 2 |
 | Skill | 8 |
-| Submission | 3 |
+| Submission | 4 |
 | ValidationProtocol | 3 |
 
 ## Relations
 
 | type | count |
 |---|---|
-| APPLIES_TO | 23 |
-| DEPENDS_ON | 18 |
-| DERIVED_FROM | 2 |
+| APPLIES_TO | 26 |
+| DEPENDS_ON | 21 |
+| DERIVED_FROM | 3 |
 | EVOLVED_INTO | 0 |
-| MEASURED_UNDER | 15 |
-| PRODUCES | 19 |
+| MEASURED_UNDER | 17 |
+| PRODUCES | 22 |
 | REFUTES | 1 |
 | SUPERSEDES | 0 |
-| SUPPORTS | 27 |
+| SUPPORTS | 39 |
 | YIELDS_KNOWLEDGE | 3 |
 
 ## Sample evidence chains
 
-Showing first 3 of 11 default-visible claims
+Showing first 3 of 13 default-visible claims
 
 ```text
 CHAIN_STATUS: CHAIN_INCOMPLETE
@@ -80,4 +80,4 @@ CHAIN_NOTE: 结构完整到达证据工件（sha256 引用）；不代表工件�
 
 contract_bundle_sha256: 4a46b13ac699b24f41d9dd0f13cbf1d1af0473745d135f959a5cfad99c07a56c
 
-ledger_identity_sha256: f0a6f027922048fbf80abbf4e237042d8936185917eec515beb9c0d0b978d48c
+ledger_identity_sha256: e7bdd704cf99fb3d93944986723d751c54e8dea09b14f936c510b2175f20f392

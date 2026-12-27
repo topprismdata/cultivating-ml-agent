@@ -1,0 +1,37 @@
+{
+  "ir_version": "0.1.0",
+  "experiment_id": "R05_partner_dominant_blend",
+  "competition": "playground-series-s6e12",
+  "created_at_utc": "2026-12-27T03:22:08Z",
+  "hypothesis": "HYP:s6e12:r05-partner-blend",
+  "knowledge_basis": [
+    "ART:s6e12:partner-good-final (LB 0.83956, kernel-log verified final file)",
+    "ART:s6e12:partner-malyshev (LB 0.83953)",
+    "R04 lesson: stack-dominant blend with wrong partner file gained only +0.00002"
+  ],
+  "method": {
+    "blends": {
+      "good_w25": "0.75 rank(good_final) + 0.25 rank(our bank stack)",
+      "good_w50": "0.50 rank(good_final) + 0.50 rank(our bank stack)",
+      "2partner_w20": "0.80 rank(0.5 good + 0.5 malyshev) + 0.20 rank(our bank stack)",
+      "2partner_only": "0.50 rank(good) + 0.50 rank(malyshev)"
+    },
+    "submission_order": [
+      "good_w25",
+      "2partner_w20",
+      "good_w50",
+      "2partner_only"
+    ]
+  },
+  "expected_outcome": "good_w25 与 2partner 系 >=0.8390；若 partner 互补性存在，best >= 0.8396",
+  "gates": {
+    "G1_preregistration": "PASS (this IR committed before submits)",
+    "G2_data_integrity": "PASS (partner sha256 verified in ledger)",
+    "G3_validation_protocol": "PASS (test-side blends; LB-only claims recorded via SUB+RES)",
+    "G4_evaluation_gates": "LB claims tied to LB:s6e12 snapshot; rank claims not evidence of framework effectiveness",
+    "G5_decision_trace": "record after LB",
+    "G6_budget": "4 submissions of 10"
+  },
+  "content_hash": "316a456fc8e64e3a1e48e31a97ee1b75c54e5843b570f4ffe9a5206158b527e2",
+  "code_revision": "95a6fa4"
+}
