@@ -1,9 +1,10 @@
 # Reasoning Audit (auto-generated)
 
-claims: 15; entities: 107; relations: 146
+claims: 16; entities: 108; relations: 150
 
 | claim | lifecycle | support | epistemic | chain | evidence (group) | refuting (group) | flags |
 |---|---|---|---|---|---|---|---|
+| CLM:playground:falsification-first | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:metrics-r02[-]; ART:s6e12:partner-good-kernel-log[-]; RES:s6e12:r02-cv[-]; RES:s6e12:r05-lb[-] | - | ok |
 | CLM:playground:public-lb-leak-band | ACTIVE | SUPPORTED | CROSS_MODEL_CHALLENGED | CHAIN_COMPLETE | ART:s6e12:lb-snapshot-1227[-]; LB:s6e12:public-2026-12-27[-]; LIT:s6e12:lucasbnas435-repo[public-s6e12-community]; RES:s6e12:v1-lb[-] | - | ok |
 | CLM:s6e12:capacity-no-gain | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:metrics-r02[-]; LIT:s6e12:ajuarez93-writeup[public-s6e12-community]; LIT:s6e12:lucasbnas435-repo[public-s6e12-community]; RES:s6e12:r02-cv[-] | - | ok |
 | CLM:s6e12:dataset-properties | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:eda-report[-] | - | ok |
