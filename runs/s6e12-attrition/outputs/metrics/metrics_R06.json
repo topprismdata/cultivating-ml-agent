@@ -1,0 +1,56 @@
+{
+  "run": "R06_diverse_family",
+  "smoke": false,
+  "seeds": [
+    42,
+    7,
+    2026
+  ],
+  "auc_table": {
+    "lr": [
+      0.830742,
+      0.830747,
+      0.830747
+    ],
+    "lgb": [
+      0.836321,
+      0.83633,
+      0.836346
+    ],
+    "xgb": [
+      0.835906,
+      0.835906,
+      0.835906
+    ],
+    "cb": [
+      0.83609,
+      0.836071,
+      0.836107
+    ]
+  },
+  "self_stack_oof": 0.643432,
+  "bank_stack_oof": 0.837835,
+  "spearman_self_vs_bank": 0.9341,
+  "blend_grid": {
+    "0.8": 0.651433,
+    "0.85": 0.651436,
+    "0.9": 0.651438,
+    "0.95": 0.651441,
+    "1.0": 0.644654
+  },
+  "best_w": 0.95,
+  "kill_flags": {
+    "H_a_model_below_08330": true,
+    "H_b_rho_above_0995": false,
+    "H_c_blend_below_bank_minus_0002": true
+  },
+  "te_cols": 30,
+  "elapsed_sec": 3005.1,
+  "artifacts": {
+    "submissions": {
+      "self_stack": "outputs\\submissions\\submission_r06_self_stack.csv",
+      "blend_best": "outputs\\submissions\\submission_r06_blend_best.csv"
+    },
+    "oof": "outputs\\oof\\oof_R06.csv"
+  }
+}

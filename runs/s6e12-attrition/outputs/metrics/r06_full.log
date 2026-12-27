@@ -1,0 +1,109 @@
+
+--- Stage 1: Data ---
+[11:53:04 +1s] [R03_te_glm] [INFO]   train (699689, 29) test (299867, 28) num=21 cat=6
+[11:53:29 +27s] [R03_te_glm] [INFO]   base features total=78
+[11:53:37 +34s] [R03_te_glm] [INFO]   TE cols: 30 (m=20)
+
+--- Seed 42 ---
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[11:56:53 +230s] [R06_diverse_family] [INFO]   s42 fold 1: lr=0.830770 lgb=0.836249 xgb=0.835768 cb=0.836119 lgb_iter=1184 (230s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:00:08 +425s] [R06_diverse_family] [INFO]   s42 fold 2: lr=0.830855 lgb=0.836621 xgb=0.836268 cb=0.836372 lgb_iter=1160 (425s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:03:27 +625s] [R06_diverse_family] [INFO]   s42 fold 3: lr=0.830280 lgb=0.835390 xgb=0.835032 cb=0.835401 lgb_iter=1162 (625s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:06:40 +818s] [R06_diverse_family] [INFO]   s42 fold 4: lr=0.831351 lgb=0.837103 xgb=0.836580 cb=0.836733 lgb_iter=1106 (818s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:09:57 +1014s] [R06_diverse_family] [INFO]   s42 fold 5: lr=0.830464 lgb=0.836259 xgb=0.835909 cb=0.835847 lgb_iter=1186 (1014s)
+
+--- Seed 7 ---
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:13:12 +1209s] [R06_diverse_family] [INFO]   s7 fold 1: lr=0.830783 lgb=0.836290 xgb=0.835768 cb=0.836082 lgb_iter=1194 (1209s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:16:30 +1408s] [R06_diverse_family] [INFO]   s7 fold 2: lr=0.830854 lgb=0.836623 xgb=0.836268 cb=0.836347 lgb_iter=1199 (1408s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:19:43 +1600s] [R06_diverse_family] [INFO]   s7 fold 3: lr=0.830301 lgb=0.835445 xgb=0.835032 cb=0.835289 lgb_iter=1188 (1600s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:22:56 +1794s] [R06_diverse_family] [INFO]   s7 fold 4: lr=0.831346 lgb=0.837106 xgb=0.836580 cb=0.836698 lgb_iter=1200 (1794s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:26:15 +1992s] [R06_diverse_family] [INFO]   s7 fold 5: lr=0.830458 lgb=0.836203 xgb=0.835909 cb=0.835958 lgb_iter=1181 (1992s)
+
+--- Seed 2026 ---
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:29:27 +2185s] [R06_diverse_family] [INFO]   s2026 fold 1: lr=0.830778 lgb=0.836272 xgb=0.835768 cb=0.836131 lgb_iter=1200 (2185s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:32:42 +2379s] [R06_diverse_family] [INFO]   s2026 fold 2: lr=0.830834 lgb=0.836665 xgb=0.836268 cb=0.836444 lgb_iter=1200 (2379s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:35:55 +2573s] [R06_diverse_family] [INFO]   s2026 fold 3: lr=0.830309 lgb=0.835392 xgb=0.835032 cb=0.835316 lgb_iter=1185 (2573s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:39:25 +2782s] [R06_diverse_family] [INFO]   s2026 fold 4: lr=0.831355 lgb=0.837155 xgb=0.836580 cb=0.836774 lgb_iter=1198 (2782s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:42:38 +2975s] [R06_diverse_family] [INFO]   s2026 fold 5: lr=0.830465 lgb=0.836261 xgb=0.835909 cb=0.835893 lgb_iter=1198 (2975s)
+[12:42:39 +2976s] [R06_diverse_family] [METRIC] OOF_lr_seeds: [0.830742, 0.830747, 0.830747]
+[12:42:39 +2976s] [R06_diverse_family] [METRIC] OOF_lr_mean: 0.8307
+[12:42:39 +2976s] [R06_diverse_family] [METRIC] OOF_lr_std: 0.0000
+[12:42:40 +2977s] [R06_diverse_family] [METRIC] OOF_lgb_seeds: [0.836321, 0.83633, 0.836346]
+[12:42:40 +2977s] [R06_diverse_family] [METRIC] OOF_lgb_mean: 0.8363
+[12:42:40 +2977s] [R06_diverse_family] [METRIC] OOF_lgb_std: 0.0000
+[12:42:40 +2978s] [R06_diverse_family] [METRIC] OOF_xgb_seeds: [0.835906, 0.835906, 0.835906]
+[12:42:40 +2978s] [R06_diverse_family] [METRIC] OOF_xgb_mean: 0.8359
+[12:42:40 +2978s] [R06_diverse_family] [METRIC] OOF_xgb_std: 0.0000
+[12:42:41 +2978s] [R06_diverse_family] [METRIC] OOF_cb_seeds: [0.83609, 0.836071, 0.836107]
+[12:42:41 +2978s] [R06_diverse_family] [METRIC] OOF_cb_mean: 0.8361
+[12:42:41 +2978s] [R06_diverse_family] [METRIC] OOF_cb_std: 0.0000
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+[12:42:52 +2989s] [R06_diverse_family] [METRIC] SELF_STACK_OOF: 0.6434
+[12:42:52 +2990s] [R06_diverse_family] [METRIC] SPEARMAN_SELF_VS_BANK: 0.9341
+[12:42:53 +2990s] [R06_diverse_family] [METRIC] BANK_STACK_OOF: 0.8378
+[12:42:53 +2991s] [R06_diverse_family] [METRIC] BLEND_w0.8: 0.6514
+[12:42:53 +2991s] [R06_diverse_family] [METRIC] BLEND_w0.85: 0.6514
+[12:42:53 +2991s] [R06_diverse_family] [METRIC] BLEND_w0.9: 0.6514
+[12:42:53 +2991s] [R06_diverse_family] [METRIC] BLEND_w0.95: 0.6514
+[12:42:53 +2991s] [R06_diverse_family] [METRIC] BLEND_w1.0: 0.6447
+[12:42:53 +2991s] [R06_diverse_family] [METRIC] BEST_W: 0.9500
+[12:42:53 +2991s] [R06_diverse_family] [METRIC] KILL_FLAGS: {'H_a_model_below_08330': True, 'H_b_rho_above_0995': False, 'H_c_blend_below_bank_minus_0002': True}
+[12:43:08 +3005s] [R06_diverse_family] [INFO]   wrote metrics_R06.json (3005.1s)
