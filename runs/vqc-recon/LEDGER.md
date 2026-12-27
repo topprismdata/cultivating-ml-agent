@@ -76,3 +76,9 @@ nohup/&/subprocess.Popen 都活不过工具调用生命周期 → 必须用 Powe
 - v2 invsqrt (d13) 正式放弃: -1.5% 被公开 22.1x 支配, 2h+ 未出结果 (Windows spawn workers 低效)
 - 今日 LB 军火库: 20.506 (在榜) → 23.7 (评分中)
 - 明日配额 (5 发) 首查 A2s 出分, 然后转入自研管线 (B 布尔合成电路最快, 纯 CPU)
+
+## A2s 出分 (12-28 凌晨)
+- **LB 23.18062** ≈ rank 4438/5766 (从 20.51/rank~4650 跳升 ~215 名)
+- 预期 23.7 vs 实际 23.18: 差值在 salt/shot 口径 (本地 verifier 空salt, 官方带 competition salt)
+- 奖牌差距: silver-cut rank22 @35.14 → 还需 ×1.52 geomean
+- 公开件拼装天花板逐级逼近: 下一个已知公开强件 = nasir26 笔记提到的 dqi v3 谱系 (gengsr/kirilltym/ozertuu)
