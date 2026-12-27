@@ -30,6 +30,26 @@ def bare_claim(cid="CLM:t:added"):
                 support_state="UNSUPPORTED", statement="测试用新增主张")
 
 
+def test_txid_invalid_chars_refused_fail_closed(tmp_path):
+    """TXID_INVALID: transaction_id 进入 staging 目录名（Windows 禁 : 等保留字符），
+    必须在加锁/建目录前 fail-closed 拒绝，而不是 mkdir 阶段 OSError。"""
+    root = seeded_root(tmp_path)
+    base = ledger.ledger_identity_sha(root)
+    for bad in ("tx:colon", "tx/slash", "tx\\back", "tx space", "tx*star", "tx?q", 'tx"q',
+                "tx<lt>", "tx|pipe", "tx\nnl", "x" * 121):
+        plan = {"transaction_id": bad, "add_entities": [bare_claim()],
+                "add_relations": [], "support_updates": []}
+        plan["expected_base_sha"] = base
+        try:
+            kb_commit.apply_plan(plan, root)
+        except ledger.LedgerError as e:
+            assert "TXID_INVALID" in str(e), (bad, e)
+        else:
+            raise AssertionError(f"txid {bad!r} was accepted")
+    # 且账本未被污染（identity 不变）
+    assert ledger.ledger_identity_sha(root) == base
+
+
 def test_commit_and_idempotent_replay(tmp_path):
     root = seeded_root(tmp_path)
     plan = {"transaction_id": "tx-1", "add_entities": [bare_claim()], "add_relations": [], "support_updates": []}

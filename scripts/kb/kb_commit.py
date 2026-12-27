@@ -1,6 +1,7 @@
 """Unified ledger write entry. Semantics (this module) + persistence (Task 7)."""
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -121,10 +122,22 @@ def plan_digest(plan):
     return hashlib.sha256(ledger_mod.dumps(body).encode("utf-8")).hexdigest()
 
 
+_TXID_RE = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
+
+
+def _check_txid(txid):
+    """TXID_INVALID：transaction_id 会成为 .staging-<txid> 目录名（Windows 保留字符
+    : \\/ * ? " < > | 与空白/控制字符会让 mkdir 直接 OSError）。加锁前 fail-closed。"""
+    if txid and not _TXID_RE.fullmatch(str(txid)):
+        raise ledger_mod.LedgerError(
+            f"TXID_INVALID: transaction_id must match ^[A-Za-z0-9._-]{{1,120}}$, got {txid!r}")
+
+
 def apply_plan(plan, kb_root=None):
     txid = plan.get("transaction_id")
     if not txid:
         return _result(None, None, "REJECTED_PRE_COMMIT", "TXID_REQUIRED")
+    _check_txid(txid)
     d = ledger_mod._data(kb_root)
     with ledger_mod.lock(kb_root):
         return _apply_locked(plan, kb_root, txid, d)

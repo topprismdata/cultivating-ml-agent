@@ -15,7 +15,8 @@
   "transaction": {
     "entry": "scripts/kb/kb_commit.py",
     "states": ["REJECTED_PRE_COMMIT", "INTERRUPTED_PENDING_RECOVERY", "COMMITTED", "COMMITTED_IDEMPOTENT"],
-    "staging_dir": "kb/data/.staging-<txid>/",
+      "staging_dir": "kb/data/.staging-<txid>/",
+      "txid_charset": "^[A-Za-z0-9._-]{1,120}$; TXID_INVALID fail-closed before lock (txid becomes the staging dir name; Windows reserved chars must never reach mkdir)",
     "commit_marker": "kb/data/.commit-<txid>.json",
     "marker_fields": ["transaction_id", "plan_digest", "previous_sha", "new_sha", "staging", "files"],
     "tx_log": "kb/data/.transactions.jsonl",
