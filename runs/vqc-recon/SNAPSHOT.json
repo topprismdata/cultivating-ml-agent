@@ -1,0 +1,18 @@
+{
+ "date": "2026-12-27",
+ "lb_current": 20.50608,
+ "pending": {
+  "ref": 60544806,
+  "expected": 23.7,
+  "legs": {
+   "invsqrt": "62q, sampled PASS 93864",
+   "chem": "C44 PASS 297.56M (9-decimal match)",
+   "dqi": "SomeJoint pinned"
+  }
+ },
+ "next_session": [
+  "check A2s score",
+  "quota 5 fresh",
+  "boolean-synth circuit pipeline (x1.64 lever)"
+ ]
+}
