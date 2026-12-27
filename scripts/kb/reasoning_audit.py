@@ -42,19 +42,20 @@ def main():
 
     lines = ["# Reasoning Audit (auto-generated)", "",
              f"claims: {len(claims)}; entities: {len(ldg.entities)}; relations: {len(ldg.relations)}", "",
-             "| claim | lifecycle | support | epistemic | chain | evidence (group) | flags |",
-             "|---|---|---|---|---|---|---|"]
+             "| claim | lifecycle | support | epistemic | chain | evidence (group) | refuting (group) | flags |",
+             "|---|---|---|---|---|---|---|---|"]
     flags_total = 0
     for cid in claims:
         c = ldg.entities[cid]
         chain_lines = Q.support_chain(ldg, cid)
         status = chain_lines[0].split(":", 1)[1].strip()
         ev = supports_to.get(cid, [])
+        rv = refutes_to.get(cid, [])
         groups = sorted({group_of(e) for e in ev})
         flags = []
-        if not ev:
+        if not ev and not rv:
             flags.append("NO_EVIDENCE_EDGE")
-        elif len(groups) == 1 and groups[0] not in ("-",) and len(ev) > 1:
+        elif ev and len(groups) == 1 and groups[0] not in ("-",) and len(ev) > 1:
             flags.append(f"SAME_GROUP_ONLY({groups[0]})")
         if c.get("lifecycle_status") == "RETRACTED" and c.get("support_state") == "SUPPORTED":
             flags.append("RETRACTED_BUT_SUPPORTED")
@@ -67,8 +68,9 @@ def main():
             flags.append("LB_RANK_EVIDENCE(R10: not model-quality evidence)")
         flags_total += len(flags)
         ev_str = "; ".join(f"{e}[{group_of(e)}]" for e in sorted(ev)) or "-"
+        rv_str = "; ".join(f"{e}[{group_of(e)}]" for e in sorted(rv)) or "-"
         lines.append(f"| {cid} | {c.get('lifecycle_status','-')} | {c.get('support_state','-')} | "
-                     f"{c.get('epistemic_status','-')} | {status} | {ev_str} | {', '.join(flags) or 'ok'} |")
+                     f"{c.get('epistemic_status','-')} | {status} | {ev_str} | {rv_str} | {', '.join(flags) or 'ok'} |")
 
     # circular SUPPORTS check (claim-level subgraph)
     adj = {c: [e for e in supports_to.get(c, []) if e in set(claims)] for c in claims}
