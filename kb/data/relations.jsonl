@@ -55,6 +55,7 @@
 {"from":"RUN:s6e12:r07-original-aug","to":"VAL:s6e12:cv5-stratified","type":"DEPENDS_ON"}
 {"from":"RUN:store-sales:v3","to":"PLAN:store-sales:v3","type":"DEPENDS_ON"}
 {"from":"CLM:s6e12:capacity-no-gain","to":"CLM:s6e12:value-te-works","type":"DERIVED_FROM"}
+{"from":"CLM:s6e12:final-select-clean","to":"CLM:s6e12:partner-files-leak","type":"DERIVED_FROM"}
 {"from":"CLM:s6e12:honest-convergence-wall","to":"CLM:s6e12:self-family-redundant","type":"DERIVED_FROM"}
 {"from":"CLM:s6e12:partner-files-leak","to":"CLM:playground:public-lb-leak-band","type":"DERIVED_FROM"}
 {"from":"CLM:s6e12:partner-files-leak","to":"CLM:s6e12:r04-bank-stack","type":"DERIVED_FROM"}
@@ -155,6 +156,7 @@
 {"from":"ART:s6e12:sub-r04-blend","to":"CLM:s6e12:r04-bank-stack","type":"SUPPORTS"}
 {"from":"ART:s6e12:sub-r04-stack","to":"CLM:s6e12:r04-bank-stack","type":"SUPPORTS"}
 {"from":"ART:s6e12:sub-r05-good-w25","to":"CLM:s6e12:r05-partner-blend","type":"SUPPORTS"}
+{"from":"ART:s6e12:sub-r08-insurance","to":"CLM:s6e12:final-select-clean","type":"SUPPORTS"}
 {"from":"ART:store-sales:lesson-doc","to":"CLM:store-sales:ffill-fix","type":"SUPPORTS"}
 {"from":"LB:s6e12:public-2026-12-26","to":"CLM:s6e12:r04-bank-stack","type":"SUPPORTS"}
 {"from":"LB:s6e12:public-2026-12-27","to":"CLM:playground:public-lb-leak-band","type":"SUPPORTS"}

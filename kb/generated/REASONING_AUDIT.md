@@ -1,6 +1,6 @@
 # Reasoning Audit (auto-generated)
 
-claims: 19; entities: 136; relations: 192
+claims: 20; entities: 139; relations: 194
 
 | claim | lifecycle | support | epistemic | chain | evidence (group) | refuting (group) | flags |
 |---|---|---|---|---|---|---|---|
@@ -9,6 +9,7 @@ claims: 19; entities: 136; relations: 192
 | CLM:s6e12:capacity-no-gain | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:metrics-r02[-]; LIT:s6e12:ajuarez93-writeup[public-s6e12-community]; LIT:s6e12:lucasbnas435-repo[public-s6e12-community]; RES:s6e12:r02-cv[-] | - | ok |
 | CLM:s6e12:dataset-properties | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:eda-report[-] | - | ok |
 | CLM:s6e12:external-origin | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:original-dataset-doc[-] | - | ok |
+| CLM:s6e12:final-select-clean | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:sub-r08-insurance[-] | - | ok |
 | CLM:s6e12:framework-gaps | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:framework-gaps[-] | - | ok |
 | CLM:s6e12:honest-convergence-wall | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:r08-probe-bank3[-]; ART:s6e12:r08-probe-giraffe[-]; RES:s6e12:r06-self-stack[-]; RES:s6e12:r07-aug-w1[-] | - | ok |
 | CLM:s6e12:original-aug-wash | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:metrics-r07[-]; ART:s6e12:r07-oof[-]; RES:s6e12:r07-aug-w1[-] | - | ok |
