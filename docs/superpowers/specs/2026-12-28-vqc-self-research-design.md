@@ -51,6 +51,18 @@ To reach 38.085 from 33.97: geomean ×1.121 needed.
 
 **Research question Q3 (the 2.4× question)**: Λ floor is 49.0; current Λ=282.43. The R10 recipe shows merged groups at (10,129,60) → λ_eff 48.03 (worse than 46.86 lineage). The theoretical λ_eff floor (with Λ→49, E_gap→3.9149) is √(3.9149·(98−3.9149)) ≈ **19.19**. No public work attacks Λ₂ structure itself — all refits keep the (R,B,C) grid and slide weights. Is there a factorization family with fundamentally lower one-norm? (This is where 2.4× chem = +18 GM lives; also where the competition's "own circuit" bonus and prize rules demand self-built work anyway.)
 
+### Measured: C44 basin-jump (2026-12-28, official verifier)
+
+The cheapest lever candidate — R10's C44 file (`lam47549_canon`, λ_eff 47.547, err2 19.99 mHa) — measured against our submitted c3397 (45C, λ_eff 46.862, T 12,836, Q 405, cost **243.6M**):
+
+| build | cost | T | Q | vs c3397 |
+|---|---|---|---|---|
+| c3397 (ours, 45C) | **243,616,337** | 12,836 | 405 | — |
+| C44 @ J=5 (README recipe) | 619,107,231 | 30,281 | 430 | **×2.54 worse** |
+| C44 @ J=7 (max_batch) | 519,911,464 | 24,517 | 446 | ×2.13 worse |
+
+**Verdict**: the "C−1 = +0.07 GM" lever price is conditional on compiling C44 with the *exact tensor lookup* compiler (mrmeows lineage, which the c3397 loaders already use). With the banked-QROM compilers we have locally, C44's lower λ_eff is swamped by 2× more Toffoli. To realize the lever we must port the C44 words into the exact-lookup compiler — a D3-class task, not a data swap. The notebook's marginal-price table stays valid; the free lunch does not exist.
+
 ### Salt fragility (alex chilton notebook)
 
 Same circuit, different salt → different score; one FAIL member = whole submission 0. 33.97 invsqrt is at 0.9987 worst_error/tol. **Every self-built artifact must target worst_error/tol ≤ 0.95 across all salts** — verified by sampling salts locally before submission.
@@ -70,7 +82,7 @@ Feasibility: 51,840→103,680 dims but kink-free; PyTorch autograd on 1143×1143
 ### D3 (P1): chem loader Boolean synthesis (angles 6414/12872 T)
 The public compiler (mrmeows lookup, marculera four-address) is at 12,872 T for 15 loaders. Borrun C10 already does "one CCX fewer per loader". Own contribution: exact QSAT/MILP minimization of the per-loader Toffoli count under ≤128 qubits (QAOA-style local search over gate factorizations). Realistic: −5..−10% T = +0.09..0.17 GM.
 ### D4 (P1): DQI structural qubit reduction
-900q = 840 work + 60 ancilla. Public decomposition: EEA over GF(2^12) + Chien search. Papers: Chen et al. 2024 "DQI with fewer ancillas", arXiv 2404.xx line. If we can drop 20 ancillas → +0.5 GM. Risky; needs full understanding of the public decoder lineage first.
+900q = 840 work + 60 ancilla. Public decomposition: EEA over GF(2^12) + Chien search. Papers: [citation to be pinned from an actual search before D4 starts — no unverified arXiv numbers in this spec]. If we can drop 20 ancillas → +0.5 GM. Risky; needs full understanding of the public decoder lineage first.
 
 ### D5 (P2, exploratory): the Λ₂=49 attack (Q3 above)
 The only path to >2× chem. Requires rethinking the factorization family itself (merged-group was one such move: R=10 < R=65 baseline). Approach: learn a generator (small MLP) for (R,B,C)-family factorizations with one-norm penalty, trained on FeMoCo FCIDUMP, with the verifier's exact gates as the training loss. 40 GPU-hours on Kaggle P100. High risk, existential payoff.
@@ -78,7 +90,7 @@ The only path to >2× chem. Requires rethinking the factorization family itself 
 ## Execution order (2-week horizon, 5 submissions/day budget)
 
 1. **Day 1-2**: D1 skeleton — integer phase model + own builder + 36q reproduction of the public frontier as correctness gate.
-2. **Day 1-2 (parallel)**: D2 ℓ1-splitting optimizer, start from notes_k endpoint; target: beat 46.8614.
+2. **Day 1-2 (parallel)**: D2 reshaped per measurement — first basin-jumps (port C44/C46 words into the exact-lookup compiler; merged-group refits at other (R,B,C)), *then* decide whether ℓ1-splitting within the 46.86 basin is worth it. Same-basin grinding is deprioritized: the kink measurement (98% pinned, 52% of l1-mass) predicts it stalls.
 3. **Day 3-5**: D1 push to 35q; D2 basin exploration.
 4. **Day 5-7**: assemble best package (D1+D2), 5-salt verify, submit.
 5. **Day 7+**: D3/D4; D5 if D2 shows basin structure.
