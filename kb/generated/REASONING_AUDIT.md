@@ -1,15 +1,16 @@
 # Reasoning Audit (auto-generated)
 
-claims: 18; entities: 132; relations: 186
+claims: 19; entities: 136; relations: 192
 
 | claim | lifecycle | support | epistemic | chain | evidence (group) | refuting (group) | flags |
 |---|---|---|---|---|---|---|---|
-| CLM:playground:falsification-first | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:falsification-protocol[-]; ART:s6e12:metrics-r02[-]; ART:s6e12:metrics-r06b[-]; ART:s6e12:metrics-r07[-]; ART:s6e12:partner-good-kernel-log[-]; ART:s6e12:r06-experiments-log[-]; ART:s6e12:r06-prereg[-]; ART:s6e12:r07-prereg[-]; RES:s6e12:r02-cv[-]; RES:s6e12:r05-lb[-] | - | ok |
+| CLM:playground:falsification-first | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:falsification-protocol[-]; ART:s6e12:metrics-r02[-]; ART:s6e12:metrics-r06b[-]; ART:s6e12:metrics-r07[-]; ART:s6e12:partner-good-kernel-log[-]; ART:s6e12:r06-experiments-log[-]; ART:s6e12:r06-prereg[-]; ART:s6e12:r07-prereg[-]; ART:s6e12:r07r08-experiments-log[-]; RES:s6e12:r02-cv[-]; RES:s6e12:r05-lb[-] | - | ok |
 | CLM:playground:public-lb-leak-band | ACTIVE | SUPPORTED | CROSS_MODEL_CHALLENGED | CHAIN_COMPLETE | ART:s6e12:lb-snapshot-1227[-]; LB:s6e12:public-2026-12-27[-]; LIT:s6e12:lucasbnas435-repo[public-s6e12-community]; RES:s6e12:v1-lb[-] | - | ok |
 | CLM:s6e12:capacity-no-gain | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:metrics-r02[-]; LIT:s6e12:ajuarez93-writeup[public-s6e12-community]; LIT:s6e12:lucasbnas435-repo[public-s6e12-community]; RES:s6e12:r02-cv[-] | - | ok |
 | CLM:s6e12:dataset-properties | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:eda-report[-] | - | ok |
 | CLM:s6e12:external-origin | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:original-dataset-doc[-] | - | ok |
 | CLM:s6e12:framework-gaps | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:framework-gaps[-] | - | ok |
+| CLM:s6e12:honest-convergence-wall | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:r08-probe-bank3[-]; ART:s6e12:r08-probe-giraffe[-]; RES:s6e12:r06-self-stack[-]; RES:s6e12:r07-aug-w1[-] | - | ok |
 | CLM:s6e12:original-aug-wash | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:metrics-r07[-]; ART:s6e12:r07-oof[-]; RES:s6e12:r07-aug-w1[-] | - | ok |
 | CLM:s6e12:partner-files-leak | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:lb-snapshot-1227[-]; ART:s6e12:partner-good-kernel-log[-]; ART:s6e12:r05-2partner-only[-]; LB:s6e12:public-2026-12-27[-]; LIT:s6e12:lucasbnas435-repo[public-s6e12-community] | - | ok |
 | CLM:s6e12:r01-baseline | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:lb-receipt-r01[-]; ART:s6e12:metrics-r01[-]; RES:s6e12:r01-cv[-]; RES:s6e12:r01-lb[-] | - | ok |

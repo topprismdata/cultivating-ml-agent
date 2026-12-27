@@ -1,0 +1,69 @@
+{
+  "note": "corrected probe: giraffe npy are logits; rho on raw logits; blend grid logit space",
+  "bank1_auc": 0.837835,
+  "candidates": {
+    "giraffe_v6_pure_moe_oof": {
+      "auc": 0.837522,
+      "rho": 0.9986,
+      "best_w": 0.85,
+      "blend": 0.837845,
+      "gain": 1e-05
+    },
+    "giraffe_v5_pure_9fam_oof": {
+      "auc": 0.837504,
+      "rho": 0.9986,
+      "best_w": 0.9,
+      "blend": 0.837841,
+      "gain": 6e-06
+    },
+    "giraffe_v4_pure_nested_oof": {
+      "auc": 0.83737,
+      "rho": 0.9984,
+      "best_w": 0.95,
+      "blend": 0.837836,
+      "gain": 1e-06
+    },
+    "giraffe_hybgen1m_fieldllr_oof": {
+      "auc": 0.837091,
+      "rho": 0.9974,
+      "best_w": 0.95,
+      "blend": 0.837836,
+      "gain": 1e-06
+    },
+    "giraffe_hybgen1m_mean_oof": {
+      "auc": 0.836585,
+      "rho": 0.996,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "giraffe_k60_manifold_mlp_unw_oof": {
+      "auc": 0.837169,
+      "rho": 0.9978,
+      "best_w": 0.95,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "giraffe_pure_hierboost_blend_oof": {
+      "auc": 0.836838,
+      "rho": 0.9966,
+      "best_w": 0.95,
+      "blend": 0.837836,
+      "gain": 1e-06
+    },
+    "giraffe_pure_hierglm_oof": {
+      "auc": 0.835515,
+      "rho": 0.9925,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "giraffe_adacausal10_mean_oof": {
+      "auc": 0.836239,
+      "rho": 0.995,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    }
+  }
+}

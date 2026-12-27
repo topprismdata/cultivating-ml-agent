@@ -17,15 +17,3 @@
   （repair_r06_aggregation.py 已冻结 ART:s6e12:repair-r06-script）
 - 提交消耗：0（今日额度 9/10 保留）
 - 账本：tx R06-record + R06-grid-ext（120+1 实体，HARD=0）
-
-## R07 — 原始数据增广（2026-12-27，预注册 ART:s6e12:r07-prereg）
-
-- 数据：Kaggle uditjain13/employee-attrition-and-hr-analytics-2026（5000 行真实分布，
-  28 特征列同名同编码，0 nulls，与 train 0 行重复 → ART:s6e12:orig-hr-2026 冻结）
-- 结果：**H-a 证伪**——w=1 OOF 0.835300（+0.0000 vs R02）、w=5 0.835175（−0.0001）；
-  H-b 同败：rho(self,bank)=0.9918（预测 <0.996）
-- 负知识：S6E5 的 +0.007 增广锚点**不迁移**——增广杠杆依赖"合成保真度不足"前提，
-  S6E12 合成器（699,689 行）已密集覆盖真实分布，前提不成立杠杆即消失
-  （CLM:s6e12:original-aug-wash）
-- 无害（未破 kill 下限 0.834279）；无提交消耗
-- 账本：132 实体 / 186 关系，HARD=0
