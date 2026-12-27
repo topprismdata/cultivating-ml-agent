@@ -73,3 +73,17 @@ python runs/s6e12-attrition/scripts/record_decision.py   # DecisionTrace dt-a951
 - 与已有 v1 4model rank-blend（CV 0.83597 / LB 0.83717）对齐口径；LB−CV 仅 +0.0015 → 后续改动需超过 ~0.001 才可信
 - 特征工程：类别 target/pairwise encoding、数值交互；GBDT 多模型（LightGBM/XGBoost 未安装，需先装）
 - 提交额度：今日剩 3/10（playground max 10/day）
+
+## 证伪优先协议（falsification-first，CLM:playground:falsification-first 的操作化）
+
+每轮实验（Rxx）立项时必须预注册三件套，缺一不立项：
+1. **预测**：预期方向与机制（哪个假设成立）
+2. **幅度**：预期量级（如 +0.005~0.010 OOF）；无幅度则不可证伪
+3. **Kill criteria**：实测落在什么区间即假设死亡（如实测 <+0.001 → 假设拒绝，如实入账）
+
+三个 tripwire（越线即停，先查错再前进）：
+- **泄漏 tripwire**：blend LB 跳变超过 max(组分量级) 合理范围（rank-blend 对强相关文件通常 ≤ +0.0005）→ 组件含 public-probe 嫌疑，立即核验来源队伍分数漂移与 kernel 更新时间（R05 范本）
+- **管线 tripwire**：OOF-LB gap > 0.002 → 疑似预处理泄漏/折不一致，暂停提分
+- **立项 tripwire**：无预注册假设的"跑一遍看看"不立项（会产生不可证伪的噪声记录）
+
+负知识一等公民：假设被拒、泄漏检出、gap 越界全部 kb_commit 入账（REFUTES/SUPPORTED + note），拒绝即产出。
