@@ -1,0 +1,16 @@
+{
+  "run": "R06_blend_grid_extension",
+  "self_share_sweep": {
+    "self_0.02": 0.837835,
+    "self_0.05": 0.837833,
+    "self_0.1": 0.837824,
+    "self_0.15": 0.837809,
+    "self_0.2": 0.837788,
+    "self_0.3": 0.837727,
+    "self_0.4": 0.83764,
+    "self_0.5": 0.837529,
+    "self_0.6": 0.837393,
+    "self_0": 0.837835
+  },
+  "note": "bank logit + self logit, self share 0.02-0.60; pure bank 0.837835; extension confirms no self mix-in improves"
+}

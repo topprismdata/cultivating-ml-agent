@@ -96,6 +96,7 @@
 {"from":"RUN:s6e12:r04-bank-stack","to":"RES:s6e12:r04-stack-cv","type":"PRODUCES"}
 {"from":"RUN:s6e12:r05-partner-blend","to":"ART:s6e12:lb-receipt-r05","type":"PRODUCES"}
 {"from":"RUN:s6e12:r05-partner-blend","to":"RES:s6e12:r05-lb","type":"PRODUCES"}
+{"from":"RUN:s6e12:r06-diverse-family","to":"ART:s6e12:blend-grid-ext-r06","type":"PRODUCES"}
 {"from":"RUN:s6e12:r06-diverse-family","to":"ART:s6e12:metrics-r06","type":"PRODUCES"}
 {"from":"RUN:s6e12:r06-diverse-family","to":"ART:s6e12:metrics-r06b","type":"PRODUCES"}
 {"from":"RUN:s6e12:r06-diverse-family","to":"ART:s6e12:r06-oof","type":"PRODUCES"}
@@ -104,6 +105,7 @@
 {"from":"RUN:s6e12:r06-diverse-family","to":"RES:s6e12:r06-self-stack","type":"PRODUCES"}
 {"from":"RUN:store-sales:v3","to":"RES:store-sales:v3","type":"PRODUCES"}
 {"from":"RES:store-sales:v2","to":"CLM:store-sales:zero-fill","type":"REFUTES"}
+{"from":"ART:s6e12:blend-grid-ext-r06","to":"CLM:s6e12:self-family-redundant","type":"SUPPORTS"}
 {"from":"ART:s6e12:eda-report","to":"CLM:s6e12:dataset-properties","type":"SUPPORTS"}
 {"from":"ART:s6e12:eda-signal","to":"CLM:s6e12:signal-features","type":"SUPPORTS"}
 {"from":"ART:s6e12:falsification-protocol","to":"CLM:playground:falsification-first","type":"SUPPORTS"}
@@ -129,6 +131,7 @@
 {"from":"ART:s6e12:partner-good-kernel-log","to":"CLM:s6e12:partner-files-leak","type":"SUPPORTS"}
 {"from":"ART:s6e12:partner-malyshev","to":"CLM:s6e12:r04-bank-stack","type":"SUPPORTS"}
 {"from":"ART:s6e12:r05-2partner-only","to":"CLM:s6e12:partner-files-leak","type":"SUPPORTS"}
+{"from":"ART:s6e12:r06-experiments-log","to":"CLM:playground:falsification-first","type":"SUPPORTS"}
 {"from":"ART:s6e12:r06-oof","to":"CLM:s6e12:self-family-redundant","type":"SUPPORTS"}
 {"from":"ART:s6e12:r06-prereg","to":"CLM:playground:falsification-first","type":"SUPPORTS"}
 {"from":"ART:s6e12:sub-r03","to":"CLM:s6e12:r03-te-glm","type":"SUPPORTS"}

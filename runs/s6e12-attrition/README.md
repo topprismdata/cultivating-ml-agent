@@ -74,15 +74,6 @@ python runs/s6e12-attrition/scripts/record_decision.py   # DecisionTrace dt-a951
 - 特征工程：类别 target/pairwise encoding、数值交互；GBDT 多模型（LightGBM/XGBoost 未安装，需先装）
 - 提交额度：今日剩 3/10（playground max 10/day）
 
-## R06 结果摘要（2026-12-27，预注册 ART:s6e12:r06-prereg）
-
-- 训练：3 seeds × (lr-GLM-start / lgb / xgb / cb)，50 分钟，成员 OOF 全部健康（lgb 0.8363 / cb 0.8361 / xgb 0.8359，seed std <0.00002 → H-a 通过）
-- 协议战果：H-c kill 在提交前拦截 self_stack 聚合 bug（logit 双重变换，OOF 0.643）；修复后 self_stack OOF 0.8366
-- H-b 证伪：ρ(self-stack, bank-stack)=0.9960 > 0.995（logit 空间）——seed/模型抖动不产生去相关；blend 分支按 prereg 不执行，任何 (1-w)·self 混入只降分
-- 结论：bank 栈（LB 0.83880）仍为唯一诚实提交候选；下一步去相关杠杆=原始数据增广（R07），非模型抖动
-- 修复记录：oof_R04_stack 的 stack 列为 logit（min −8.4 / 636K 负值），下游一律按 logit 处理（repair_r06_aggregation.py 已冻结 ART:s6e12:repair-r06-script）
-- 无提交消耗（今日额度 9/10 保留）
-
 ## 证伪优先协议（falsification-first，CLM:playground:falsification-first 的操作化）
 
 每轮实验（Rxx）立项时必须预注册三件套，缺一不立项：

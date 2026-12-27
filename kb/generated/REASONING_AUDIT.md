@@ -1,10 +1,10 @@
 # Reasoning Audit (auto-generated)
 
-claims: 17; entities: 120; relations: 169
+claims: 17; entities: 122; relations: 172
 
 | claim | lifecycle | support | epistemic | chain | evidence (group) | refuting (group) | flags |
 |---|---|---|---|---|---|---|---|
-| CLM:playground:falsification-first | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:falsification-protocol[-]; ART:s6e12:metrics-r02[-]; ART:s6e12:metrics-r06b[-]; ART:s6e12:partner-good-kernel-log[-]; ART:s6e12:r06-prereg[-]; RES:s6e12:r02-cv[-]; RES:s6e12:r05-lb[-] | - | ok |
+| CLM:playground:falsification-first | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:falsification-protocol[-]; ART:s6e12:metrics-r02[-]; ART:s6e12:metrics-r06b[-]; ART:s6e12:partner-good-kernel-log[-]; ART:s6e12:r06-experiments-log[-]; ART:s6e12:r06-prereg[-]; RES:s6e12:r02-cv[-]; RES:s6e12:r05-lb[-] | - | ok |
 | CLM:playground:public-lb-leak-band | ACTIVE | SUPPORTED | CROSS_MODEL_CHALLENGED | CHAIN_COMPLETE | ART:s6e12:lb-snapshot-1227[-]; LB:s6e12:public-2026-12-27[-]; LIT:s6e12:lucasbnas435-repo[public-s6e12-community]; RES:s6e12:v1-lb[-] | - | ok |
 | CLM:s6e12:capacity-no-gain | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:metrics-r02[-]; LIT:s6e12:ajuarez93-writeup[public-s6e12-community]; LIT:s6e12:lucasbnas435-repo[public-s6e12-community]; RES:s6e12:r02-cv[-] | - | ok |
 | CLM:s6e12:dataset-properties | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:eda-report[-] | - | ok |
@@ -16,7 +16,7 @@ claims: 17; entities: 120; relations: 169
 | CLM:s6e12:r03-te-glm | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:lb-receipt-r03[-]; ART:s6e12:metrics-r03[-]; ART:s6e12:sub-r03[-]; RES:s6e12:r03-cv[-]; RES:s6e12:r03-lb[-] | - | ok |
 | CLM:s6e12:r04-bank-stack | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:lb-receipt-r04[-]; ART:s6e12:metrics-r04[-]; ART:s6e12:partner-good-final[-]; ART:s6e12:partner-malyshev[-]; ART:s6e12:sub-r04-blend[-]; ART:s6e12:sub-r04-stack[-]; LB:s6e12:public-2026-12-26[-]; RES:s6e12:r04-lb-blend[-]; RES:s6e12:r04-lb-stack[-]; RES:s6e12:r04-stack-cv[-] | - | LB_RANK_EVIDENCE(R10: not model-quality evidence) |
 | CLM:s6e12:r05-partner-blend | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:lb-receipt-r05[-]; ART:s6e12:sub-r05-good-w25[-]; LB:s6e12:public-2026-12-27[-]; RES:s6e12:r05-lb[-] | - | LB_RANK_EVIDENCE(R10: not model-quality evidence) |
-| CLM:s6e12:self-family-redundant | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:metrics-r06b[-]; ART:s6e12:r06-oof[-]; RES:s6e12:r06-self-stack[-] | - | ok |
+| CLM:s6e12:self-family-redundant | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:blend-grid-ext-r06[-]; ART:s6e12:metrics-r06b[-]; ART:s6e12:r06-oof[-]; RES:s6e12:r06-self-stack[-] | - | ok |
 | CLM:s6e12:signal-features | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:s6e12:eda-signal[-] | - | ok |
 | CLM:s6e12:value-te-works | ACTIVE | SUPPORTED | CROSS_MODEL_CHALLENGED | CHAIN_COMPLETE | ART:s6e12:metrics-r03[-]; LIT:s6e12:ajuarez93-writeup[public-s6e12-community]; LIT:s6e12:lucasbnas435-repo[public-s6e12-community]; RES:s6e12:r03-cv[-]; RES:s6e12:r06-self-stack[-] | - | ok |
 | CLM:store-sales:ffill-fix | ACTIVE | SUPPORTED | SELF_REVIEWED | CHAIN_COMPLETE | ART:store-sales:lesson-doc[-]; RES:store-sales:v1[-]; RES:store-sales:v3[-] | - | ok |
