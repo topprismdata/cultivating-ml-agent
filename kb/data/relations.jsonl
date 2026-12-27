@@ -18,6 +18,7 @@
 {"from":"HYP:s6e12:r04-bank-stack","to":"TASK:s6e12:attrition","type":"APPLIES_TO"}
 {"from":"HYP:s6e12:r05-partner-blend","to":"TASK:s6e12:attrition","type":"APPLIES_TO"}
 {"from":"HYP:s6e12:r06-decorrelation","to":"TASK:s6e12:attrition","type":"APPLIES_TO"}
+{"from":"HYP:s6e12:r07-original-aug","to":"TASK:s6e12:attrition","type":"APPLIES_TO"}
 {"from":"SKL:s6e12:catboost-first-tabular","to":"SCP:s6e12:attrition-tabular","type":"APPLIES_TO"}
 {"from":"SKL:s6e12:cv-lb-gap-acknowledgment","to":"SCP:s6e12:attrition-tabular","type":"APPLIES_TO"}
 {"from":"SKL:s6e12:ensemble-model-correlation-trap","to":"SCP:s6e12:attrition-tabular","type":"APPLIES_TO"}
@@ -49,6 +50,9 @@
 {"from":"RUN:s6e12:r06-diverse-family","to":"MET:s6e12:roc-auc","type":"DEPENDS_ON"}
 {"from":"RUN:s6e12:r06-diverse-family","to":"PLAN:s6e12:r06-diverse-family","type":"DEPENDS_ON"}
 {"from":"RUN:s6e12:r06-diverse-family","to":"VAL:s6e12:cv5-stratified","type":"DEPENDS_ON"}
+{"from":"RUN:s6e12:r07-original-aug","to":"MET:s6e12:roc-auc","type":"DEPENDS_ON"}
+{"from":"RUN:s6e12:r07-original-aug","to":"PLAN:s6e12:r07-original-aug","type":"DEPENDS_ON"}
+{"from":"RUN:s6e12:r07-original-aug","to":"VAL:s6e12:cv5-stratified","type":"DEPENDS_ON"}
 {"from":"RUN:store-sales:v3","to":"PLAN:store-sales:v3","type":"DEPENDS_ON"}
 {"from":"CLM:s6e12:capacity-no-gain","to":"CLM:s6e12:value-te-works","type":"DERIVED_FROM"}
 {"from":"CLM:s6e12:partner-files-leak","to":"CLM:playground:public-lb-leak-band","type":"DERIVED_FROM"}
@@ -79,6 +83,7 @@
 {"from":"PLAN:s6e12:r04-bank-stack","to":"HYP:s6e12:r04-bank-stack","type":"PRODUCES"}
 {"from":"PLAN:s6e12:r05-partner-blend","to":"HYP:s6e12:r05-partner-blend","type":"PRODUCES"}
 {"from":"PLAN:s6e12:r06-diverse-family","to":"HYP:s6e12:r06-decorrelation","type":"PRODUCES"}
+{"from":"PLAN:s6e12:r07-original-aug","to":"HYP:s6e12:r07-original-aug","type":"PRODUCES"}
 {"from":"RUN:s6e12:r01-baseline","to":"ART:s6e12:lb-receipt-r01","type":"PRODUCES"}
 {"from":"RUN:s6e12:r01-baseline","to":"ART:s6e12:metrics-r01","type":"PRODUCES"}
 {"from":"RUN:s6e12:r01-baseline","to":"RES:s6e12:r01-cv","type":"PRODUCES"}
@@ -103,6 +108,10 @@
 {"from":"RUN:s6e12:r06-diverse-family","to":"ART:s6e12:r06-script","type":"PRODUCES"}
 {"from":"RUN:s6e12:r06-diverse-family","to":"ART:s6e12:repair-r06-script","type":"PRODUCES"}
 {"from":"RUN:s6e12:r06-diverse-family","to":"RES:s6e12:r06-self-stack","type":"PRODUCES"}
+{"from":"RUN:s6e12:r07-original-aug","to":"ART:s6e12:metrics-r07","type":"PRODUCES"}
+{"from":"RUN:s6e12:r07-original-aug","to":"ART:s6e12:r07-oof","type":"PRODUCES"}
+{"from":"RUN:s6e12:r07-original-aug","to":"ART:s6e12:r07-script","type":"PRODUCES"}
+{"from":"RUN:s6e12:r07-original-aug","to":"RES:s6e12:r07-aug-w1","type":"PRODUCES"}
 {"from":"RUN:store-sales:v3","to":"RES:store-sales:v3","type":"PRODUCES"}
 {"from":"RES:store-sales:v2","to":"CLM:store-sales:zero-fill","type":"REFUTES"}
 {"from":"ART:s6e12:blend-grid-ext-r06","to":"CLM:s6e12:self-family-redundant","type":"SUPPORTS"}
@@ -125,6 +134,8 @@
 {"from":"ART:s6e12:metrics-r04","to":"CLM:s6e12:r04-bank-stack","type":"SUPPORTS"}
 {"from":"ART:s6e12:metrics-r06b","to":"CLM:playground:falsification-first","type":"SUPPORTS"}
 {"from":"ART:s6e12:metrics-r06b","to":"CLM:s6e12:self-family-redundant","type":"SUPPORTS"}
+{"from":"ART:s6e12:metrics-r07","to":"CLM:playground:falsification-first","type":"SUPPORTS"}
+{"from":"ART:s6e12:metrics-r07","to":"CLM:s6e12:original-aug-wash","type":"SUPPORTS"}
 {"from":"ART:s6e12:original-dataset-doc","to":"CLM:s6e12:external-origin","type":"SUPPORTS"}
 {"from":"ART:s6e12:partner-good-final","to":"CLM:s6e12:r04-bank-stack","type":"SUPPORTS"}
 {"from":"ART:s6e12:partner-good-kernel-log","to":"CLM:playground:falsification-first","type":"SUPPORTS"}
@@ -134,6 +145,8 @@
 {"from":"ART:s6e12:r06-experiments-log","to":"CLM:playground:falsification-first","type":"SUPPORTS"}
 {"from":"ART:s6e12:r06-oof","to":"CLM:s6e12:self-family-redundant","type":"SUPPORTS"}
 {"from":"ART:s6e12:r06-prereg","to":"CLM:playground:falsification-first","type":"SUPPORTS"}
+{"from":"ART:s6e12:r07-oof","to":"CLM:s6e12:original-aug-wash","type":"SUPPORTS"}
+{"from":"ART:s6e12:r07-prereg","to":"CLM:playground:falsification-first","type":"SUPPORTS"}
 {"from":"ART:s6e12:sub-r03","to":"CLM:s6e12:r03-te-glm","type":"SUPPORTS"}
 {"from":"ART:s6e12:sub-r04-blend","to":"CLM:s6e12:r04-bank-stack","type":"SUPPORTS"}
 {"from":"ART:s6e12:sub-r04-stack","to":"CLM:s6e12:r04-bank-stack","type":"SUPPORTS"}
@@ -164,6 +177,7 @@
 {"from":"RES:s6e12:r05-lb","to":"CLM:s6e12:r05-partner-blend","type":"SUPPORTS"}
 {"from":"RES:s6e12:r06-self-stack","to":"CLM:s6e12:self-family-redundant","type":"SUPPORTS"}
 {"from":"RES:s6e12:r06-self-stack","to":"CLM:s6e12:value-te-works","type":"SUPPORTS"}
+{"from":"RES:s6e12:r07-aug-w1","to":"CLM:s6e12:original-aug-wash","type":"SUPPORTS"}
 {"from":"RES:s6e12:v1-lb","to":"CLM:playground:public-lb-leak-band","type":"SUPPORTS"}
 {"from":"RES:store-sales:v1","to":"CLM:store-sales:ffill-fix","type":"SUPPORTS"}
 {"from":"RES:store-sales:v3","to":"CLM:store-sales:ffill-fix","type":"SUPPORTS"}

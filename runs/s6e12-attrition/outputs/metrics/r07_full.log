@@ -1,0 +1,55 @@
+[12:57:20 +1s] [R07_original_aug] [INFO]   train=(699689, 29) test=(299867, 28) orig=(5000, 28) orig_rate=0.1790
+
+--- Arm w_orig=1.0 ---
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\lightgbm\sklearn.py:1106: LGBMDeprecationWarning: The argument 'eval_set' is deprecated, use 'eval_X' and 'eval_y' instead.
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+[12:57:48 +29s] [R07_original_aug] [METRIC] w1.0_fold1_AUC: 0.8353
+[12:57:50 +31s] [R07_original_aug] [INFO]   fold 1/5 auc=0.835324 best_iter=516 (31.5s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\lightgbm\sklearn.py:1106: LGBMDeprecationWarning: The argument 'eval_set' is deprecated, use 'eval_X' and 'eval_y' instead.
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+[12:58:12 +54s] [R07_original_aug] [METRIC] w1.0_fold2_AUC: 0.8358
+[12:58:15 +56s] [R07_original_aug] [INFO]   fold 2/5 auc=0.835784 best_iter=490 (56.0s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\lightgbm\sklearn.py:1106: LGBMDeprecationWarning: The argument 'eval_set' is deprecated, use 'eval_X' and 'eval_y' instead.
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+[12:58:36 +77s] [R07_original_aug] [METRIC] w1.0_fold3_AUC: 0.8345
+[12:58:38 +79s] [R07_original_aug] [INFO]   fold 3/5 auc=0.834472 best_iter=442 (79.0s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\lightgbm\sklearn.py:1106: LGBMDeprecationWarning: The argument 'eval_set' is deprecated, use 'eval_X' and 'eval_y' instead.
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+[12:59:01 +102s] [R07_original_aug] [METRIC] w1.0_fold4_AUC: 0.8357
+[12:59:03 +104s] [R07_original_aug] [INFO]   fold 4/5 auc=0.835747 best_iter=504 (104.4s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\lightgbm\sklearn.py:1106: LGBMDeprecationWarning: The argument 'eval_set' is deprecated, use 'eval_X' and 'eval_y' instead.
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+[12:59:23 +124s] [R07_original_aug] [METRIC] w1.0_fold5_AUC: 0.8351
+[12:59:25 +127s] [R07_original_aug] [INFO]   fold 5/5 auc=0.835107 best_iter=416 (126.5s)
+[12:59:26 +127s] [R07_original_aug] [METRIC] w1.0_OOF: 0.8353
+[12:59:26 +127s] [R07_original_aug] [METRIC] w1.0_delta_vs_R02: 0.0000
+[12:59:26 +127s] [R07_original_aug] [METRIC] w1.0_fold_std: 0.0005
+
+--- Arm w_orig=5.0 ---
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\lightgbm\sklearn.py:1106: LGBMDeprecationWarning: The argument 'eval_set' is deprecated, use 'eval_X' and 'eval_y' instead.
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+[12:59:51 +152s] [R07_original_aug] [METRIC] w5.0_fold1_AUC: 0.8353
+[12:59:54 +155s] [R07_original_aug] [INFO]   fold 1/5 auc=0.835303 best_iter=599 (154.7s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\lightgbm\sklearn.py:1106: LGBMDeprecationWarning: The argument 'eval_set' is deprecated, use 'eval_X' and 'eval_y' instead.
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+[13:00:16 +177s] [R07_original_aug] [METRIC] w5.0_fold2_AUC: 0.8356
+[13:00:20 +181s] [R07_original_aug] [INFO]   fold 2/5 auc=0.835585 best_iter=472 (181.2s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\lightgbm\sklearn.py:1106: LGBMDeprecationWarning: The argument 'eval_set' is deprecated, use 'eval_X' and 'eval_y' instead.
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+[13:00:42 +203s] [R07_original_aug] [METRIC] w5.0_fold3_AUC: 0.8341
+[13:00:44 +205s] [R07_original_aug] [INFO]   fold 3/5 auc=0.834122 best_iter=460 (205.3s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\lightgbm\sklearn.py:1106: LGBMDeprecationWarning: The argument 'eval_set' is deprecated, use 'eval_X' and 'eval_y' instead.
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+[13:01:05 +226s] [R07_original_aug] [METRIC] w5.0_fold4_AUC: 0.8358
+[13:01:07 +228s] [R07_original_aug] [INFO]   fold 4/5 auc=0.835787 best_iter=387 (228.3s)
+C:\Users\ghb\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\lightgbm\sklearn.py:1106: LGBMDeprecationWarning: The argument 'eval_set' is deprecated, use 'eval_X' and 'eval_y' instead.
+  eval_set = _validate_eval_set_Xy(eval_set=eval_set, eval_X=eval_X, eval_y=eval_y)
+[13:01:29 +250s] [R07_original_aug] [METRIC] w5.0_fold5_AUC: 0.8351
+[13:01:31 +252s] [R07_original_aug] [INFO]   fold 5/5 auc=0.835073 best_iter=401 (252.2s)
+[13:01:31 +252s] [R07_original_aug] [METRIC] w5.0_OOF: 0.8352
+[13:01:31 +252s] [R07_original_aug] [METRIC] w5.0_delta_vs_R02: -0.0001
+[13:01:31 +252s] [R07_original_aug] [METRIC] w5.0_fold_std: 0.0006
+[13:01:32 +253s] [R07_original_aug] [METRIC] BEST_W: 1.0000
+[13:01:32 +253s] [R07_original_aug] [METRIC] RHO_VS_BANK_OOF: 0.9918
+[13:01:32 +253s] [R07_original_aug] [METRIC] KILL_FLAGS: {'H_a_below_floor': False, 'best_delta': 4e-06}
+[13:01:34 +255s] [R07_original_aug] [INFO]   wrote metrics_R07.json (255.1s)

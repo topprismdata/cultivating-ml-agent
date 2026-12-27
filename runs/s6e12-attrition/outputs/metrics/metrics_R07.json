@@ -1,0 +1,32 @@
+{
+  "run": "R07_original_aug",
+  "smoke": false,
+  "arms": [
+    1.0,
+    5.0
+  ],
+  "oof_by_arm": {
+    "1.0": 0.835283,
+    "5.0": 0.835168
+  },
+  "delta_by_arm": {
+    "1.0": 4e-06,
+    "5.0": -0.000111
+  },
+  "fold_std_by_arm": {
+    "1.0": 0.000481,
+    "5.0": 0.000579
+  },
+  "best_w": 1.0,
+  "rho_vs_bank_oof": 0.9918,
+  "kill_flags": {
+    "H_a_below_floor": false,
+    "best_delta": 4e-06
+  },
+  "r02_ref": 0.835279,
+  "elapsed_sec": 255.1,
+  "artifacts": {
+    "oof": "outputs\\oof\\oof_R07.csv",
+    "submissions": {}
+  }
+}
