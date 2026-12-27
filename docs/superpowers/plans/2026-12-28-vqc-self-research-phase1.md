@@ -1,10 +1,12 @@
-# VQC Self-Research Phase 1 (D1 invsqrt + D2 basins) Implementation Plan
+# VQC Self-Research Phase 1 (D1 invsqrt) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build our own invsqrt bit-serial generator (target: 35 qubits / beat 1626.22 T-eq per shot) and run the chem basin-jump experiments, producing locally-verified submission candidates.
+**Goal:** Build our own invsqrt bit-serial generator (target: 35 qubits / beat 1626.22 T-eq per shot), producing locally-verified submission candidates. Scope: **D1 only** — D2 (chem basin jump) gets its own plan after D1's closed loop exists.
 
-**Architecture:** Two independent tracks. D1: integer phase model (exact, numpy, seconds for full 3.1M-x domain) → circuit generator via kickmix `CircuitBuilder` → official verifier closed loop. D2: chem basin jumps — port C44/C46 words into the exact-tensor lookup compiler; only after measuring, decide on same-basin refits. All artifacts verified with the official verifiers plus a 5-salt stability protocol before any submission.
+**Architecture:** One track. Integer phase model (exact — the verifier's own `reference_values`: `r = isqrt(2^130·β²/x)`, units of 2^-64 turns, ~1µs/x so the full 3.1M-x domain tabulates in seconds) → NR pass/shift schedule search → circuit generator via kickmix `CircuitBuilder` → official verifier closed loop. All artifacts verified with the official verifier plus a 5-salt stability protocol before any submission.
+
+**Scope decision (writing-plans scope check):** the spec covers D1–D5 as independent subsystems; this plan implements D1 only. D2 (chem basin jump), D3/D4/D5 get their own plans.
 
 **Tech Stack:** Python 3.14 (numpy, no torch needed for D1), kickmix 0.1 (CircuitBuilder API, OperationStatistics), official verifiers in `vqc/comp/verifiers/`, PyTorch only for D2 refit reuse (notes_k cell-11 model).
 
@@ -317,42 +319,7 @@ All must PASS with worst ≤ 0.95.
 
 ---
 
-### Task 5: D2 basin jump — chem words into exact-lookup compiler
-
-**Files:**
-- Create: `vqc/tools/port_words_lookup.py`
-- Test: `vqc/tools/test_port_words.py`
-
-**Interfaces:**
-- Consumes: `third_party/r10/fact/dfthc_r10_b129_c44_lam47549_canon.npz` (angle_words 1366×75, brot 8), mrmeows lookup compiler vendored at `third_party/r10/third_party/mrmeows_lookup_compiler/`, c3397 loaders as format reference
-- Produces: `angle_k_*.kmb` set for C44; verifier JSON
-
-- [ ] **Step 1: Write the failing test**
-
-```python
-# vqc/tools/test_port_words.py
-def test_ported_words_decode_identically():
-    import numpy as np, sys
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "comp", "verifiers", "dfthcsos"))
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "comp", "verifiers", "dfthcsos", "scoreinfra"))
-    from dfthc_math import reconstruct_u_vectors
-    z = np.load(os.path.join(os.path.dirname(__file__), "..", "third_party", "r10", "fact", "dfthc_r10_b129_c44_lam47549_canon.npz"))
-    words = z["angle_words"]; edges = z["tree_edges"]
-    v_ref = reconstruct_u_vectors(words / (1 << (7)), edges)      # brot 8 → /2^7
-    # port, then recover words from built circuits via verifier's recovery, decode, compare
-    ...
-    assert np.allclose(v_ref, v_ported, atol=1e-12)
-```
-
-- [ ] **Step 2: Fails (module missing) → implement port → recover → compare → verify**
-
-The mrmeows compiler (`compile_four_address.py`, `generic_lookup.py`) is vendored and Apache-2.0; feed it the C44 angle_words with J=5 and confirm the official verifier reports cost < 243.6M (beating our current chem). If the ported build still exceeds 243.6M, the ledger records that too — negative results close doors.
-
-- [ ] **Step 3: Full verify + 5-salt + ledger + commit**
-
----
-
-### Task 6: Package & submit (only after Tasks 3/4/5 produce a verified winner)
+### Task 5: Package & submit (only after Tasks 3/4 produce a verified winner)
 
 **Files:**
 - Create: `vqc/tools/pack_submission.py`
@@ -366,7 +333,7 @@ The mrmeows compiler (`compile_four_address.py`, `generic_lookup.py`) is vendore
 
 ## Self-Review
 
-1. **Spec coverage**: D1 (Tasks 1-4) ✓, D2 basin-jump (Task 5) ✓, salt protocol (Global Constraints + Task 4 Step 5) ✓, ledger discipline (each task) ✓. D3/D4/D5 are out of scope for this plan (spec says later phases).
-2. **Placeholder scan**: Task 2 Step 0 is an explicit probe step with the import-the-verifier rule, not a hand-wave; Task 3 Step 3 pins measured anatomy numbers. No "TBD".
+1. **Spec coverage**: D1 (Tasks 1-4 + packaging) ✓, salt protocol (Global Constraints + Task 4 Step 5) ✓, ledger discipline (each task) ✓. D2/D3/D4/D5 are out of scope for this plan (scope check at top; D2 deferred to its own plan).
+2. **Placeholder scan**: Task 2's `tol()` now pins the exact verifier API (`reference_values(spec, xs) -> (target, tol)`, `r = isqrt(2^130·β²/x)`, `tol = min(r >> 25, 2^63)` — read from verify_submission_invsqrt.py:117-131); the implementation imports it directly, zero drift. Task 3 Step 3 pins measured anatomy numbers. No "TBD".
 3. **Type consistency**: `analyze(circuit, x_bits)` used in Task 1 and consumed in Task 4 ✓; `phase_budget(x, spec)` shape consistent ✓.
-4. **Review Focus coverage**: small-x (Task 3/4 smokes use --max-x 40000 which includes x<1000) ✓; register-lifetime honesty (Task 1 test asserts peak==14 measured) ✓; word fidelity (Task 5 test) ✓; rotation budget (Task 4 note) ✓; batch divisibility (Global Constraints) ✓.
+4. **Review Focus coverage**: small-x (Task 3/4 smokes use --max-x 40000 which includes x<1000) ✓; register-lifetime honesty (Task 1 test asserts peak==14 measured) ✓; rotation budget (Task 4 note) ✓; batch divisibility (Global Constraints) ✓. Word-fidelity line is deferred with Task 5 to the chem plan.
