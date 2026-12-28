@@ -186,3 +186,14 @@ def test_shallow_clone_marks_git_revision_unchecked_not_hard(tmp_path):
     assert "ART_GIT_UNCHECKED" in c
     assert "ART_REVISION_MISMATCH" not in c
     assert not val.has_hard(fs), [val.fmt(f) for f in fs if f.severity == "HARD"]
+
+
+def test_streamed_sha256_matches_one_shot_digest(tmp_path):
+    """_sha256_file streams in chunks (188 MB ART no longer loads whole into
+    RAM); it must return exactly the digest of sha256(file bytes)."""
+    import hashlib
+    data = bytes(range(256)) * 1000  # 256 KB, spans several chunks below
+    p = tmp_path / "blob.bin"
+    p.write_bytes(data)
+    assert val._sha256_file(p, chunk=1024) == hashlib.sha256(data).hexdigest()
+    assert val._sha256_file(p) == hashlib.sha256(data).hexdigest()

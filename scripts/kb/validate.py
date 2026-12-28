@@ -53,6 +53,18 @@ def _check_cycles(ldg, out):
                 stack.append((nxt, rel_type))
 
 
+def _sha256_file(apath, chunk=1 << 20):
+    """Streamed sha256 — same digest as ``sha256(apath.read_bytes())`` but the
+    largest ART here is a 188 MB OOF csv, so read_bytes() peaks at 188 MB RSS
+    while chunked reads peak at ~1 MB."""
+    import hashlib
+    h = hashlib.sha256()
+    with apath.open("rb") as fh:
+        for blk in iter(lambda: fh.read(chunk), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
 def _check_artifacts(ldg, kb_root, out):
     """R3-02: artifacts must be actually obtainable; git revisions must bind immutably."""
     import hashlib
@@ -67,7 +79,7 @@ def _check_artifacts(ldg, kb_root, out):
             apath = base / apath
         if not apath.is_file():
             out.append(Finding(HARD, "ART_UNOBTAINABLE", f"{eid} path missing: {ent.get('path')}"))
-        elif hashlib.sha256(apath.read_bytes()).hexdigest() != ent.get("sha256"):
+        elif _sha256_file(apath) != ent.get("sha256"):
             out.append(Finding(HARD, "ART_SHA_MISMATCH", f"{eid} content != recorded sha256"))
         if ent.get("recoverable_from") == "git":
             rev = str(ent.get("revision", ""))
