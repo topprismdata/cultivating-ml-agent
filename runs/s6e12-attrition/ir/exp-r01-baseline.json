@@ -1,0 +1,85 @@
+{
+  "authorization": {
+    "authorization_ref": "chat://omp/2026-12-26#user-approved-s6e12-validation",
+    "authorized_by": "ghb",
+    "granted_at": "2026-12-26T14:05:00Z"
+  },
+  "baseline_ref": {
+    "baseline_id": "constant-prior-0.177918",
+    "protocol_ref": {
+      "n_folds": 5,
+      "strategy": "stratified"
+    },
+    "score": 0.5
+  },
+  "budget": {
+    "max_runs": 12,
+    "max_train_hours": 2.0
+  },
+  "candidates": [
+    {
+      "candidate_id": "hgb-r01",
+      "family": "sklearn_hist_gradient_boosting",
+      "params": {
+        "l2_regularization": 1.0,
+        "learning_rate": 0.06,
+        "max_iter": 300,
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 50,
+        "random_state": 42
+      }
+    }
+  ],
+  "content_hash": "750a82208119697f5c3d96d322faad7b76014a67947011159955f4b5c678acc0",
+  "created_at": "2026-12-26T14:20:00Z",
+  "dataset_snapshot_ref": {
+    "as_of": "2026-12-26T14:00:00Z",
+    "rows": 699689,
+    "sha256": "ea78fe32aa737b9408455a424ecf45865c3d67957989d47fd7713ed82016b784",
+    "uri": "runs/s6e12-attrition/data/raw/train.csv"
+  },
+  "expected_artifacts": [
+    "outputs/oof/oof_R01_baseline.csv",
+    "outputs/submissions/submission_r01_baseline.csv",
+    "outputs/metrics/metrics_R01_baseline.json"
+  ],
+  "experiment_id": "s6e12-r01-baseline",
+  "feature_set_ref": "runs/s6e12-attrition/scripts/run_r01_baseline.py#raw_features_v0",
+  "hard_constraints": [
+    {
+      "check": "pipeline.validate.validate_pipeline(train, test, cfg, stage='after_data_loading')",
+      "description": "target attrition must not appear in test; pipeline validation rejects target leakage",
+      "type": "leakage"
+    },
+    {
+      "check": "scripts.run_r01_baseline:StratifiedKFold(n_splits=5, shuffle=True, random_state=42)",
+      "description": "same stratified 5-fold split (shuffle, random_state=42) for OOF CV and test averaging",
+      "type": "split_reproducibility"
+    },
+    {
+      "check": "utils.submission.validate_and_save(submission, sample_sub, path, check_range=(0,1))",
+      "description": "submission ids equal sample_submission ids in order; probabilities in [0,1]; no NaN",
+      "type": "submission_format"
+    }
+  ],
+  "metric_definition_ref": {
+    "direction": "maximize",
+    "name": "roc_auc"
+  },
+  "objective": "Establish the R01 no-feature-engineering ROC AUC baseline for Playground S6E12 (predicting employee attrition): HistGradientBoosting with 21 numeric + one-hot 6 categorical raw features under stratified 5-fold CV; submit OOF-averaged test probabilities to public LB to measure the CV-LB gap.",
+  "revision": 1,
+  "schema_version": "0.1.0",
+  "soft_preferences": [
+    {
+      "name": "single-model-baseline",
+      "weight": 0.2
+    }
+  ],
+  "source_ref": "agent:omp@2026-12-26 (ml-agent-code-template workflow)",
+  "task_ref": "kaggle://playground-series-s6e12",
+  "validation_protocol_ref": {
+    "n_folds": 5,
+    "strategy": "stratified"
+  },
+  "world_state_ref": "kb/data@sha256:d0154dce0ccdddc0150b2215ffdba5ce141674d83f2eb317966c97d23c972c77"
+}

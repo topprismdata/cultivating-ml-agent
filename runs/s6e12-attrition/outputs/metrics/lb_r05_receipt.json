@@ -1,0 +1,25 @@
+{
+  "captured_at_utc": "2026-12-27T03:23:58Z",
+  "source": "kaggle competitions submissions -c playground-series-s6e12 --format json (authenticated CLI)",
+  "competition": "playground-series-s6e12",
+  "submissions": [
+    {
+      "ref": 60533344,
+      "fileName": "submission_r05_good_w25.csv",
+      "publicScore": "0.84479",
+      "description": "R05 0.75 good_final + 0.25 bank stack (rank)",
+      "status": "SubmissionStatus.COMPLETE"
+    }
+  ],
+  "public_leaderboard_snapshot_2026_12_27": {
+    "csv": "outputs/lb/playground-series-s6e12-publicleaderboard-2026-12-27T03_23_12.csv",
+    "teams": 3015,
+    "top_score": 0.84711,
+    "top5_cutoff": 0.84471,
+    "our_blend_rank": "146/3015 = top 4.8% (LEAK-INHERITED, not claimable)",
+    "goodpjw2008_team": 0.84526,
+    "malyshev_team": 0.8417,
+    "teams_above_0.8396": "188/3015 = 6.2%"
+  },
+  "leak_verdict": "goodpjw2008 kernel updated 2026-12-26 (post-dating LIT:lucas's 0.83956 reference); team score jumped to 0.84526; +0.0052 blend jump is implausible for honest correlated files -> partner files leak-tainted; R05 rank inherits leak and must not be claimed as model quality (R10)"
+}

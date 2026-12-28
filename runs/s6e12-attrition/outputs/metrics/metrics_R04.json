@@ -1,0 +1,45 @@
+{
+  "run": "R04_bank_stack",
+  "bank_members": 393,
+  "stack_oof_bank": 0.837836,
+  "stack_oof_bank_r03": 0.837835,
+  "fold_aucs": [
+    0.837815,
+    0.838247,
+    0.836941,
+    0.838612,
+    0.837647
+  ],
+  "baseline_cv": 0.835279,
+  "partner_blends": [
+    {
+      "partner": "malyshevdanil",
+      "partner_lb": 0.83953,
+      "w": 0.05,
+      "file": "outputs\\submissions\\submission_r04_malyshevdanil_w05.csv"
+    },
+    {
+      "partner": "malyshevdanil",
+      "partner_lb": 0.83953,
+      "w": 0.1,
+      "file": "outputs\\submissions\\submission_r04_malyshevdanil_w10.csv"
+    },
+    {
+      "partner": "goodpjw2008",
+      "partner_lb": 0.83956,
+      "w": 0.05,
+      "file": "outputs\\submissions\\submission_r04_goodpjw2008_w05.csv"
+    },
+    {
+      "partner": "goodpjw2008",
+      "partner_lb": 0.83956,
+      "w": 0.1,
+      "file": "outputs\\submissions\\submission_r04_goodpjw2008_w10.csv"
+    }
+  ],
+  "elapsed_sec": 1529.4,
+  "artifacts": {
+    "submission_stack": "outputs\\submissions\\submission_r04_stack.csv",
+    "oof": "outputs\\oof\\oof_R04_stack.csv"
+  }
+}

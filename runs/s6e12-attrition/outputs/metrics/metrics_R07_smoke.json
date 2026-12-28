@@ -1,0 +1,28 @@
+{
+  "run": "R07_original_aug",
+  "smoke": true,
+  "arms": [
+    1.0
+  ],
+  "oof_by_arm": {
+    "1.0": 0.834479
+  },
+  "delta_by_arm": {
+    "1.0": -0.0008
+  },
+  "fold_std_by_arm": {
+    "1.0": 8.8e-05
+  },
+  "best_w": 1.0,
+  "rho_vs_bank_oof": 0.9887,
+  "kill_flags": {
+    "H_a_below_floor": false,
+    "best_delta": -0.0008
+  },
+  "r02_ref": 0.835279,
+  "elapsed_sec": 35.0,
+  "artifacts": {
+    "oof": "outputs\\oof\\oof_R07_smoke.csv",
+    "submissions": {}
+  }
+}

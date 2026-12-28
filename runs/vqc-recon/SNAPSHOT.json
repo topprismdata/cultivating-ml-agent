@@ -1,0 +1,26 @@
+{
+ "date": "2026-12-27",
+ "lb_current": 20.50608,
+ "pending": {
+  "ref": 60544806,
+  "expected": 23.7,
+  "legs": {
+   "invsqrt": "62q, sampled PASS 93864",
+   "chem": "C44 PASS 297.56M (9-decimal match)",
+   "dqi": "SomeJoint pinned"
+  }
+ },
+ "next_session": [
+  "check A2s score",
+  "quota 5 fresh",
+  "boolean-synth circuit pipeline (x1.64 lever)"
+ ],
+ "a2s_result": {
+  "score": 23.18062,
+  "rank_approx": 4438,
+  "of": 5766,
+  "note": "expected 23.7, actual 23.18 (salt/shot-count variance on invsqrt+dqi legs)",
+  "progress": "20.51\u219223.18 (+2.67, ~215 ranks)",
+  "medal_gap": "need x1.52 more to silver line (35.14)"
+ }
+}

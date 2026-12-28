@@ -1,0 +1,12 @@
+{"id":"COMP:s6e12:kaggle","namespace":"playground-series-s6e12","official_url":"https://www.kaggle.com/competitions/playground-series-s6e12","platform":"Kaggle","type":"Competition"}
+{"data_ref":"runs/s6e12-attrition/data/raw/test.csv","fingerprint":"224af40e82143ecb66cff90f9791b28f3b667c87d4b5fd8efe320af55b5869af","freeze_at":"2026-12-26T14:00:00Z","id":"DATA:s6e12:test","type":"DatasetSnapshot"}
+{"data_ref":"runs/s6e12-attrition/data/raw/train.csv","fingerprint":"ea78fe32aa737b9408455a424ecf45865c3d67957989d47fd7713ed82016b784","freeze_at":"2026-12-26T14:00:00Z","id":"DATA:s6e12:train","type":"DatasetSnapshot"}
+{"columns_digest":"635bc490617afead6b2b76937390e47438655d00f07b44d5da04e1c263898e16","construction_ref":"runs/s6e12-attrition/scripts/run_r01_baseline.py#raw_features_v0 (21 numeric + 6 categorical one-hot)","id":"FEAT:s6e12:raw-68","type":"FeatureSet"}
+{"aggregation":"mean","direction":"maximize","failure_policy":"error","id":"MET:s6e12:roc-auc","name":"roc_auc","type":"MetricDefinition"}
+{"aggregation":"mean","direction":"minimize","failure_policy":"error","id":"MET:store-sales:rmsle","name":"RMSLE","type":"MetricDefinition"}
+{"applicability":"Playground S6E12 员工流失二分类：21 数值 + 6 低基数类别特征，ROC AUC","exclusions":"非时序/文本/模拟类任务；不考虑外部数据融合","id":"SCP:s6e12:attrition-tabular","type":"Scope"}
+{"applicability":"Kaggle 时序竞赛的 lag 特征管线","exclusions":"非时序表格任务；test 集无滞后真值的场景","id":"SCP:store-sales:ffill-fix","type":"Scope"}
+{"id":"TASK:s6e12:attrition","objective":"predict P(attrition == 'Yes') in [0,1]","task_family":"tabular_binary_classification","type":"MLTask"}
+{"folds":"5","id":"VAL:s6e12:cv5-stratified","leakage_guard":"target absent from test (validate_pipeline); no train/test id overlap; dummies fit on train, test reindexed","split_strategy":"stratified","type":"ValidationProtocol"}
+{"folds":"1","id":"VAL:s6e12:public-lb","leakage_guard":"Kaggle public LB subset; score captured in platform receipt ART","split_strategy":"official_public_lb","type":"ValidationProtocol"}
+{"folds":"1","id":"VAL:store-sales:public-lb","leakage_guard":"Kaggle LB 为唯一真值来源","split_strategy":"official_public_lb","type":"ValidationProtocol"}

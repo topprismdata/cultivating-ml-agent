@@ -1,0 +1,21 @@
+{
+  "captured_at": "2026-12-26T23:33:30Z",
+  "source": "kaggle competitions submissions -c playground-series-s6e12 --format json (authenticated CLI)",
+  "competition": "playground-series-s6e12",
+  "submissions": [
+    {"ref": 60506350, "fileName": "submission_r04_stack.csv", "publicScore": "0.83880",
+     "description": "R04 bank nested stack OOF 0.83781", "status": "SubmissionStatus.COMPLETE"},
+    {"ref": 60506364, "fileName": "submission_r04_goodpjw2008_w10.csv", "publicScore": "0.83882",
+     "description": "R04 stack x goodpjw2008 p4 rank w=0.10", "status": "SubmissionStatus.COMPLETE"}
+  ],
+  "public_leaderboard_snapshot": {
+    "csv": "outputs/lb/playground-series-s6e12-publicleaderboard-2026-12-26T15_31_16.csv",
+    "teams": 2975,
+    "top_score": 0.84711,
+    "top5_cutoff_score": 0.84471,
+    "note": "public top 分数段含 NARWHAL 类从公开分数反推 public 标签的泄漏文件（LIT:lucasbnas435-repo 原文：not expected to carry over to the private leaderboard）；诚实路线公开榜上限 ~0.8396（top 6.2%）"
+  },
+  "ranks": {"stack": "807/2975 (top 27.1%)", "partner_blend_w10": "762/2975 (top 25.6%)"},
+  "partner_alone_rank": "goodpjw2008 0.83956 = 184/2975 (top 6.2%)",
+  "quota_note": "0 submissions remaining today"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "F2-R",
+  "version": "1.0.0",
+  "frozen_at": "2026-12-26",
+  "nature": "RETROSPECTIVE_DIAGNOSTIC",
+  "purpose": "对存量实验时间线得到可信基线估计，不是因果证明",
+  "prohibits": [
+    "禁止据 F2-R 结果宣称账本或审计机制提高了实验效率",
+    "禁止把 F2-R 作为 METHODOLOGY_EFFECTIVENESS_CLAIM 标 VERIFIED 的支撑（封顶 SUPPORTED）",
+    "禁止按结果反向修改编码标准或实验清单"
+  ],
+  "coding_categories": {
+    "USEFUL": "有可追溯证据表明实验解决了事前问题、缩小了不确定性或支撑了决策",
+    "NON_USEFUL": "现有证据足以判定其未提供有效的新知识",
+    "INDETERMINATE": "历史记录不完整，无法可靠判断"
+  },
+  "metrics": ["confirm_useful_rate", "usable_sample_useful_rate", "indeterminate_rate", "identification_interval"],
+  "statistical_unit": "ExperimentPlan 或独立研究问题",
+  "population": "冻结的连续实验清单（experiments.md 全量登记，非挑选取样）",
+  "evidence_cutoff": "尽可能以实验发生当时的 commit 为证据截点；不可得时显式声明 contemporaneous 缺失",
+  "source_tagging": ["contemporaneous", "retrospective"]
+}

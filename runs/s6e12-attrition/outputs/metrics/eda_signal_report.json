@@ -1,0 +1,132 @@
+{
+  "competition": "playground-series-s6e12",
+  "target_positive_rate": 0.177918,
+  "numeric_corr_with_target": {
+    "engagement_score": -0.379,
+    "burnout_score": 0.3773,
+    "manager_support_score": -0.2905,
+    "work_life_balance_score": -0.2502,
+    "overtime_hours_per_week": 0.2405,
+    "performance_rating": -0.1896,
+    "salary_hike_pct": -0.1688,
+    "years_since_promotion": 0.1219,
+    "perceived_ai_job_risk": 0.1058,
+    "commute_minutes": 0.102,
+    "last_review_score": -0.0894,
+    "monthly_income": -0.0538,
+    "job_level": -0.0528,
+    "years_at_company": -0.0419,
+    "num_prior_companies": 0.0343,
+    "age": -0.0333,
+    "total_working_years": -0.0314,
+    "training_hours": 0.017,
+    "stock_option_level": -0.0144,
+    "business_travel_days_per_year": 0.0105,
+    "uses_ai_tools_at_work": -0.0021
+  },
+  "categorical_target_rates": {
+    "gender": {
+      "Female": 0.1768,
+      "Male": 0.1792,
+      "Non-binary": 0.1798,
+      "Prefer not to say": 0.1493
+    },
+    "marital_status": {
+      "Divorced": 0.1852,
+      "Married": 0.1761,
+      "Single": 0.1793
+    },
+    "education_level": {
+      "Bachelors": 0.179,
+      "High School": 0.1809,
+      "Masters": 0.1759,
+      "PhD": 0.1745
+    },
+    "department": {
+      "Customer Support": 0.1774,
+      "Engineering": 0.173,
+      "Finance": 0.1822,
+      "Human Resources": 0.1778,
+      "Marketing": 0.1771,
+      "Operations": 0.1804,
+      "Research & Development": 0.1762,
+      "Sales": 0.1855
+    },
+    "job_role": {
+      "Account Executive": 0.1921,
+      "Accountant": 0.1899,
+      "Content Strategist": 0.185,
+      "Customer Success Manager": 0.1766,
+      "Data Engineer": 0.1757,
+      "Engineering Manager": 0.1579,
+      "Finance Manager": 0.171,
+      "Financial Analyst": 0.184,
+      "Growth Manager": 0.1678,
+      "HR Business Partner": 0.1894,
+      "HR Manager": 0.1632,
+      "Marketing Specialist": 0.1834,
+      "Operations Analyst": 0.187,
+      "Operations Manager": 0.1766,
+      "Product Researcher": 0.1857,
+      "Program Manager": 0.1763,
+      "QA Engineer": 0.1779,
+      "R&D Manager": 0.1603,
+      "Recruiter": 0.1837,
+      "Research Scientist": 0.1792,
+      "Sales Development Rep": 0.1906,
+      "Sales Manager": 0.1752,
+      "Software Engineer": 0.1801,
+      "Support Specialist": 0.1851,
+      "Support Team Lead": 0.1706
+    },
+    "work_mode": {
+      "Hybrid": 0.1711,
+      "Onsite": 0.2379,
+      "Remote": 0.1126
+    }
+  },
+  "categorical_target_rate_spread": {
+    "work_mode": 0.1253,
+    "job_role": 0.0342,
+    "gender": 0.0305,
+    "department": 0.0125,
+    "marital_status": 0.0091,
+    "education_level": 0.0064
+  },
+  "numeric_drift_z": {
+    "work_life_balance_score": 0.0037,
+    "training_hours": 0.0032,
+    "total_working_years": 0.0031,
+    "salary_hike_pct": 0.0027,
+    "job_level": 0.0026,
+    "uses_ai_tools_at_work": 0.0024,
+    "monthly_income": 0.0023,
+    "years_at_company": 0.0023,
+    "age": 0.0021,
+    "last_review_score": 0.0018,
+    "overtime_hours_per_week": 0.0014,
+    "burnout_score": 0.0014,
+    "engagement_score": 0.0013,
+    "performance_rating": 0.0011,
+    "years_since_promotion": 0.001,
+    "business_travel_days_per_year": 0.001,
+    "num_prior_companies": 0.0009,
+    "perceived_ai_job_risk": 0.0009,
+    "manager_support_score": 0.0008,
+    "commute_minutes": 0.0006,
+    "stock_option_level": 0.0004
+  },
+  "categorical_tv_drift": {
+    "job_role": 0.0041,
+    "department": 0.0021,
+    "gender": 0.0014,
+    "work_mode": 0.0013,
+    "marital_status": 0.0006,
+    "education_level": 0.0006
+  },
+  "duplicate_feature_rows": {
+    "train": 0,
+    "test": 0
+  },
+  "train_test_feature_row_overlap": 0
+}

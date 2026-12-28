@@ -1,0 +1,24 @@
+{
+  "captured_at": "2026-12-26T14:16:30Z",
+  "source": "kaggle competitions submissions -c playground-series-s6e12 --format json (authenticated CLI, user hongbinguokaggle)",
+  "competition": "playground-series-s6e12",
+  "our_submission": {
+    "ref": 60503667,
+    "fileName": "submission_r01_baseline.csv",
+    "date": "2026-12-26T14:15:12.187000",
+    "description": "R01 baseline HGB raw features CV 0.8352",
+    "status": "SubmissionStatus.COMPLETE",
+    "publicScore": "0.83676"
+  },
+  "prior_submissions": [
+    {
+      "ref": 60472702,
+      "fileName": "submission_v1.csv",
+      "date": "2026-12-26T01:43:44.397000",
+      "description": "v1 4model rank-blend 5folds cv=0.83597",
+      "status": "SubmissionStatus.COMPLETE",
+      "publicScore": "0.83717"
+    }
+  ],
+  "quota_after_submit": "3 submissions remaining today (playground max 10/day)"
+}

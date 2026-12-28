@@ -1,0 +1,118 @@
+{
+  "bank1_auc": 0.837835,
+  "candidates": {
+    "catboost_raw": {
+      "auc": 0.835915,
+      "rho": 0.9936,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "xgb_d1_raw_lrstart": {
+      "auc": 0.835546,
+      "rho": 0.9926,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "xgb_d4_raw_lrstart": {
+      "auc": 0.836113,
+      "rho": 0.9945,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "xgb_d2_te_lrstart": {
+      "auc": 0.836352,
+      "rho": 0.9952,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "xgb_d2_pairkeys5": {
+      "auc": 0.836245,
+      "rho": 0.9948,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "ebm_ga2m_30pairs": {
+      "auc": 0.836396,
+      "rho": 0.9953,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "xgb_d3_value_te": {
+      "auc": 0.836502,
+      "rho": 0.9956,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "xgb_d3_value_te_lrstart": {
+      "auc": 0.836499,
+      "rho": 0.9955,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "realmlp_tokens_gpjw": {
+      "auc": 0.836188,
+      "rho": 0.9948,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "realmlp_tokens_5seeds_exact": {
+      "auc": 0.836432,
+      "rho": 0.9954,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "gen_tf_d192_e10": {
+      "auc": 0.836524,
+      "rho": 0.9958,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "gen_tf_d256_e10": {
+      "auc": 0.836735,
+      "rho": 0.9965,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "gen_tf_d320_e10": {
+      "auc": 0.836741,
+      "rho": 0.9965,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "gen_tf_d256_e20_a": {
+      "auc": 0.836765,
+      "rho": 0.9965,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "gen_tf_d256_e20_b": {
+      "auc": 0.836827,
+      "rho": 0.9967,
+      "best_w": 1.0,
+      "blend": 0.837835,
+      "gain": 0.0
+    },
+    "gen_tf_d256_e20_c": {
+      "auc": 0.836809,
+      "rho": 0.9965,
+      "best_w": 0.95,
+      "blend": 0.837835,
+      "gain": 0.0
+    }
+  },
+  "note": "bank3 (georgymamarin 55-model + stack133) corrected probe, logit/proba range-checked"
+}

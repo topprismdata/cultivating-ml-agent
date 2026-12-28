@@ -1,0 +1,35 @@
+{
+  "run": "R01_baseline",
+  "competition": "playground-series-s6e12",
+  "metric": "roc_auc",
+  "metric_direction": "maximize",
+  "smoke": false,
+  "params": {
+    "max_iter": 300,
+    "learning_rate": 0.06,
+    "max_leaf_nodes": 31,
+    "min_samples_leaf": 50,
+    "l2_regularization": 1.0,
+    "early_stopping": false,
+    "random_state": 42
+  },
+  "n_folds": 5,
+  "fold_auc": [
+    0.835045,
+    0.835649,
+    0.834516,
+    0.835795,
+    0.835202
+  ],
+  "cv_mean": 0.835241,
+  "cv_std": 0.000456,
+  "oof_auc": 0.835234,
+  "feature_count": 68,
+  "train_rows": 699689,
+  "test_rows": 299867,
+  "elapsed_sec": 152.7,
+  "artifacts": {
+    "submission": "outputs\\submissions\\submission_r01_baseline.csv",
+    "oof": "outputs\\oof\\oof_R01_baseline.csv"
+  }
+}

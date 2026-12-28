@@ -1,0 +1,19 @@
+{
+  "captured_at": "2026-12-26T23:01:30Z",
+  "source": "kaggle competitions submissions -c playground-series-s6e12 --format json (authenticated CLI)",
+  "competition": "playground-series-s6e12",
+  "our_submission": {
+    "ref": 60505196,
+    "fileName": "submission_r03_te_glm.csv",
+    "date": "2026-12-26T23:00:50.000000",
+    "description": "R03 valueTE+GLMstart LGBM/XGB blend OOF 0.83653",
+    "status": "SubmissionStatus.COMPLETE",
+    "publicScore": "0.83771"
+  },
+  "history": [
+    {"ref": 60503667, "fileName": "submission_r01_baseline.csv", "publicScore": "0.83676", "description": "R01 baseline HGB raw features CV 0.8352"},
+    {"ref": 60472702, "fileName": "submission_v1.csv", "publicScore": "0.83717", "description": "v1 4model rank-blend 5folds cv=0.83597 (pre-framework)"}
+  ],
+  "lb_minus_oof": 0.00118,
+  "quota_note": "2 submissions remaining today"
+}

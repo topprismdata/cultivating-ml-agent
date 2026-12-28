@@ -1,0 +1,151 @@
+{
+  "add_entities": [
+    {
+      "applicability": "Kaggle 时序竞赛的 lag 特征管线",
+      "exclusions": "非时序表格任务；test 集无滞后真值的场景",
+      "id": "SCP:store-sales:ffill-fix",
+      "type": "Scope"
+    },
+    {
+      "aggregation": "mean",
+      "direction": "minimize",
+      "failure_policy": "error",
+      "id": "MET:store-sales:rmsle",
+      "name": "RMSLE",
+      "type": "MetricDefinition"
+    },
+    {
+      "folds": "1",
+      "id": "VAL:store-sales:public-lb",
+      "leakage_guard": "Kaggle LB 为唯一真值来源",
+      "split_strategy": "official_public_lb",
+      "type": "ValidationProtocol"
+    },
+    {
+      "authority_scope": "记录 2024-08-15 当天 LB 提交回执数字（v1 2.67192 / v2 2.83107 / v3 1.90248）；不支撑机制因果或未来任务适用性",
+      "id": "ART:store-sales:lesson-doc",
+      "path": "docs/ml-agent-memory/lessons/store-sales-ffill-fix.md",
+      "recoverable_from": "git",
+      "revision": "1931f23272a40742c75202040b057c7379d99fa8",
+      "role": "LESSON_DOC",
+      "sha256": "c123155c09e2c36302204ce0c3c526d4ae8883038d8923abe81b117a982a4815",
+      "type": "EvidenceArtifact"
+    },
+    {
+      "content_hash": "unrecorded",
+      "id": "PLAN:store-sales:v3",
+      "ir_ref": "unrecorded-pre-v0.11",
+      "type": "ExperimentPlan"
+    },
+    {
+      "id": "RUN:store-sales:v3",
+      "plan_ref": "PLAN:store-sales:v3",
+      "run_kind": "RECONSTRUCTED",
+      "type": "ExperimentRun"
+    },
+    {
+      "direction": "minimize",
+      "evidence_state": "AVAILABLE",
+      "id": "RES:store-sales:v1",
+      "pool_id": "public-lb-2024",
+      "protocol_ref": "VAL:store-sales:public-lb",
+      "type": "MetricResult",
+      "value": "2.67192"
+    },
+    {
+      "direction": "minimize",
+      "evidence_state": "AVAILABLE",
+      "id": "RES:store-sales:v2",
+      "pool_id": "public-lb-2024",
+      "protocol_ref": "VAL:store-sales:public-lb",
+      "type": "MetricResult",
+      "value": "2.83107"
+    },
+    {
+      "direction": "minimize",
+      "evidence_state": "AVAILABLE",
+      "id": "RES:store-sales:v3",
+      "pool_id": "public-lb-2024",
+      "protocol_ref": "VAL:store-sales:public-lb",
+      "type": "MetricResult",
+      "value": "1.90248"
+    },
+    {
+      "claim_type": "PERFORMANCE_CLAIM",
+      "created_at": "2024-08-15",
+      "epistemic_status": "SELF_REVIEWED",
+      "id": "CLM:store-sales:ffill-fix",
+      "lifecycle_status": "ACTIVE",
+      "limitations": "单一竞赛单一提交时刻的公开榜分数；证据为 lesson 文档记录的 LB 回执，未含 Private 复核",
+      "scope_ref": "SCP:store-sales:ffill-fix",
+      "statement": "v1→v3 ffill 修复使 Public LB 从 2.67192 改善至 1.90248（-0.77）",
+      "support_state": "UNSUPPORTED",
+      "type": "Claim"
+    },
+    {
+      "claim_type": "PERFORMANCE_CLAIM",
+      "created_at": "2024-08-15",
+      "epistemic_status": "SELF_REVIEWED",
+      "id": "CLM:store-sales:zero-fill",
+      "lifecycle_status": "RETRACTED",
+      "limitations": "仅 v2 单次对照",
+      "scope_ref": "SCP:store-sales:ffill-fix",
+      "statement": "用 sales=0 填充 lag 特征可改善 LB",
+      "support_state": "UNSUPPORTED",
+      "type": "Claim"
+    }
+  ],
+  "add_relations": [
+    {
+      "from": "RES:store-sales:v3",
+      "to": "CLM:store-sales:ffill-fix",
+      "type": "SUPPORTS"
+    },
+    {
+      "from": "RES:store-sales:v1",
+      "to": "CLM:store-sales:ffill-fix",
+      "type": "SUPPORTS"
+    },
+    {
+      "from": "ART:store-sales:lesson-doc",
+      "to": "CLM:store-sales:ffill-fix",
+      "type": "SUPPORTS"
+    },
+    {
+      "from": "RES:store-sales:v2",
+      "to": "CLM:store-sales:zero-fill",
+      "type": "REFUTES"
+    },
+    {
+      "from": "RUN:store-sales:v3",
+      "to": "RES:store-sales:v3",
+      "type": "PRODUCES"
+    },
+    {
+      "from": "RUN:store-sales:v3",
+      "to": "PLAN:store-sales:v3",
+      "type": "DEPENDS_ON"
+    },
+    {
+      "from": "CLM:store-sales:ffill-fix",
+      "to": "SCP:store-sales:ffill-fix",
+      "type": "APPLIES_TO"
+    }
+  ],
+  "expected_base_sha": "32b53e40b13f604d27cbf37977e55bf5b94dff3bfd2834c6a23ef3331bf23b75",
+  "support_updates": [
+    {
+      "field": "support_state",
+      "from": "UNSUPPORTED",
+      "id": "CLM:store-sales:ffill-fix",
+      "to": "SUPPORTED"
+    },
+    {
+      "field": "support_state",
+      "from": "UNSUPPORTED",
+      "id": "CLM:store-sales:zero-fill",
+      "to": "REFUTED"
+    }
+  ],
+  "transaction_id": "tx-seed-2026-12-26"
+}

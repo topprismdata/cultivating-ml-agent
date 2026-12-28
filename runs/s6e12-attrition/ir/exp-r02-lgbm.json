@@ -1,0 +1,90 @@
+{
+  "authorization": {
+    "authorization_ref": "chat://omp/2026-12-26#user-said-continue-target-top5pct",
+    "authorized_by": "ghb",
+    "granted_at": "2026-12-26T14:25:00Z"
+  },
+  "baseline_ref": {
+    "baseline_id": "r01-hgb-baseline",
+    "protocol_ref": {
+      "n_folds": 5,
+      "strategy": "stratified"
+    },
+    "score": 0.835241
+  },
+  "budget": {
+    "max_runs": 12,
+    "max_train_hours": 2.0
+  },
+  "candidates": [
+    {
+      "candidate_id": "lgbm-r02-native-cat",
+      "family": "lightgbm",
+      "params": {
+        "bagging_fraction": 0.8,
+        "bagging_freq": 1,
+        "early_stopping_rounds": 100,
+        "feature_fraction": 0.8,
+        "learning_rate": 0.03,
+        "min_child_samples": 50,
+        "n_estimators": 3000,
+        "n_jobs": -1,
+        "num_leaves": 63,
+        "objective": "binary",
+        "random_state": 42
+      }
+    }
+  ],
+  "content_hash": "61103779b8c1a19a45dcde241ecbe7f5c7d1a59c93c21d36dbf0f39100b107e7",
+  "created_at": "2026-12-26T14:27:00Z",
+  "dataset_snapshot_ref": {
+    "as_of": "2026-12-26T14:00:00Z",
+    "rows": 699689,
+    "sha256": "ea78fe32aa737b9408455a424ecf45865c3d67957989d47fd7713ed82016b784",
+    "uri": "runs/s6e12-attrition/data/raw/train.csv"
+  },
+  "expected_artifacts": [
+    "outputs/oof/oof_R02_lgbm.csv",
+    "outputs/submissions/submission_r02_lgbm.csv",
+    "outputs/metrics/metrics_R02_lgbm.json"
+  ],
+  "experiment_id": "s6e12-r02-lgbm",
+  "feature_set_ref": "runs/s6e12-attrition/scripts/run_r02_lgbm.py#raw_native_cat_v0",
+  "hard_constraints": [
+    {
+      "check": "pipeline.validate.validate_pipeline(train, test, cfg, stage='after_data_loading')",
+      "description": "target attrition must not appear in test; pipeline validation rejects target leakage",
+      "type": "leakage"
+    },
+    {
+      "check": "scripts.run_r02_lgbm:StratifiedKFold(n_splits=5, shuffle=True, random_state=42)",
+      "description": "same stratified 5-fold split (shuffle, random_state=42) as R01; early stopping uses the fold validation split only",
+      "type": "split_reproducibility"
+    },
+    {
+      "check": "utils.submission.validate_and_save(submission, sample_sub, path, check_range=(0,1))",
+      "description": "submission ids equal sample_submission ids in order; probabilities in [0,1]; no NaN",
+      "type": "submission_format"
+    }
+  ],
+  "metric_definition_ref": {
+    "direction": "maximize",
+    "name": "roc_auc"
+  },
+  "objective": "R02: test LightGBM with native categorical features and higher capacity (up to 3000 trees, lr 0.03, 63 leaves, early stopping on fold val AUC) against R01 HGB baseline (CV 0.835241); submit OOF-averaged test probabilities to public LB. Knowledge anchors: SKL:s6e12:catboost-first-tabular (native categorical GBDT), CLM:s6e12:signal-features (dominant continuous signals + work_mode).",
+  "revision": 1,
+  "schema_version": "0.1.0",
+  "soft_preferences": [
+    {
+      "name": "native-categorical-handling",
+      "weight": 0.3
+    }
+  ],
+  "source_ref": "agent:omp@2026-12-26 (kb_reason brief 35bd2e11; SKL:s6e12:catboost-first-tabular)",
+  "task_ref": "kaggle://playground-series-s6e12",
+  "validation_protocol_ref": {
+    "n_folds": 5,
+    "strategy": "stratified"
+  },
+  "world_state_ref": "kb/data@sha256:35bd2e11bcc95575a103cb0f602501410286ab9d40a1c51bcb7a5e020afd1d31"
+}

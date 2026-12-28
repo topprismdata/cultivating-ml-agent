@@ -1,0 +1,936 @@
+设计评审升级
+You said:
+# GPT 计划评审请求：KB 升级 Phase 1 实施计划（你上一轮 CMA-KB-DESIGN-R1 的后续）
+
+你是上一轮设计评审者（裁决 approve-with-changes）。设计 spec 已按你的 B01–B04 全部修订（support_state 独立词表+转换表、ART 不可变身份+kb_commit 事务入口、F2 拆 F2-R/F2-P、报告义务由 MetricDefinition×ValidationProtocol×SubmissionPurpose 决定），并采纳 I01–I08。现提交 **Phase 1 实施计划（P−1 合同冻结 + P0 账本内核 + P1 查询视图）**，请评审计划本身。输出：BLOCKER / RISKS / IMPROVEMENTS / 一句裁决（approve / approve-with-changes / reject）。
+
+## 计划结构（8 任务，每任务 TDD：测试→失败→实现→通过→提交）
+
+- T1 kb 骨架 + state-vocab.json（lifecycle/epistemic/support_state 三词表+转换表、claim_type 五值、evidence_state 六值、submission_purpose 二值、lit_audit 六判定→verify_state 映射）+ 7 个空 jsonl + path.py
+- T2 ontology.json v1.0.0（22 实体类型/10 关系/端点矩阵/每类型 required+vocab_fields 映射）+ ontology.py 加载器（files_map/type_to_file/endpoint_matrix/required_fields/vocab_fields）
+- T3 belief-weights.json（ML_BELIEF_V0_UNCALIBRATED，含 u≥0.2 地板、independence_group_dedup、"不得解释为校准概率"声明）+ f2r-protocol.json（RETROSPECTIVE_DIAGNOSTIC、USEFUL/NON_USEFUL/INDETERMINATE 编码标准、四指标、ExperimentPlan 统计单位、三条 prohibits）
+- T4 ledger.py（7 文件 JSONL 装载、ID 正则 ^[A-Z]{2,6}:[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*$、ledger_bytes_sha=按固定文件序拼接 sha256）+ validate.py（HARD/WARN/INFO Finding；检查：MISSING_FILE/BAD_ID/DUP_ID/UNKNOWN_TYPE/WRONG_FILE/MISSING_FIELD/BAD_VOCAB/UNKNOWN_REL/REL_BAD_ENDPOINT/REL_SELF_LOOP/DUP_REL/REL_MISSING_ENDPOINT；CLI 有 HARD 返回 1）+ stdlib-only AST 守护测试（scripts/kb/*.py 的 import 白名单）
+- T5 kb_commit.py（唯一写入入口：expected_base_sha 乐观锁→装载→暂存 add_entities/add_relations→lifecycle_updates/support_updates 转移表校验（含 stale current 拒绝）→全图 validate HARD 拒绝→全部临时文件就绪后 os.replace 逐文件原子替换；拒绝时账本字节零变化）
+- T6 query.py（support_chain：Claim←SUPPORTS/REFUTES 来源行→RES 的 PRODUCES RUN→DEPENDS_ON PLAN，字段摘要按字母序；claim_block [--history]；active_claim_ids=lifecycle ACTIVE 且 support_state≠REFUTED；全部确定性输出）
+- T7 build.py（GRAPH.md：类型计数表+关系计数表+前 3 条 active Claim 的证据链代码块；GROWTH.md：按 ID 第二段 doc 计数；--write 写 kb/generated/）
+- T8 种子入库：用 tests/kb_fixtures.py 生成 seed-plan.json（真实数据：store-sales ffill 教训链——CLM:ffill-fix(SUPPORTED)+CLM:zero-fill(RETRACTED/REFUTED)+3×RES(v1/v2/v3 分数)+RUN/PLAN+6 边），经 kb_commit 写入，validate 0 errors，端到端 query/build 验证，kb/README.md
+
+## 关键机制
+
+- 机器契约全部 JSON（stdlib json 解析）——spec 的 state-vocab.yaml 落地为 .json，避免 PyYAML 依赖（stdlib-only 约束）；此偏差已记录在计划 Global Constraints
+- canonical JSONL：json.dumps(sort_keys=True, separators=(",",":"), ensure_ascii=False) 每行一实体/一关系；写前全量重排序（entity 按 id，relation 按 type/from/to）→ 输出与写入顺序无关
+- 转移表校验在 commit 时执行：lifecycle 终态（SUPERSEDED/RETRACTED/ARCHIVED 转出=[]）；support_state 按 UNSUPPORTED→SUPPORTED→VERIFIED 主链 + 任意→REFUTED + REFUTED→SUPPORTED/UNSUPPORTED；stale current（plan 声明的 from ≠ 实际值）拒绝
+- 测试夹具单源：tests/kb_fixtures.py 被 T4/T5/T6/T7/T8 复用，seed-plan.json 由它生成（防止两处漂移）
+- known_unknowns 从 P1 挪到 P4（依赖 belief 的 u 排序）；refresh_refs --check/--register-version 挪到 P2；字段引用完整性（scope_ref/protocol_ref 等的悬空检查）挪到 P3 audit 扩展
+- Python ≥3.8 兼容（无 write_text(newline=)、无 match、typing.Optional）
+- Review Focus 五项各有钉死测试：缺文件 HARD / sha 漂移拒绝且零字节变化 / 被推翻主张默认隐藏+history 可见 / 重复边 HARD / 空账本视图稳定
+
+## 请裁决
+
+1. 8 任务切分与顺序有无风险（尤其 T4 把 loader+validator 合成一个任务的体量）？
+2. P−1 冻结四合同（state-vocab/ontology/belief-weights/f2r-protocol）是否完备？有没有该冻而未冻的（如 ID 正则、canonical JSON 规格——现已写进 ontology.json/计划约束）？
+3. kb_commit 的"暂存→全图校验→原子替换"在 7 文件间不是真事务（replace 循环中途崩会留部分新状态）。以本仓单写者+git 的现实，这可接受还是必须加恢复机制？
+4. 测试设计弱点：还有哪些该钉死的负例没进 T4–T7？
+5. 延后项（refresh_refs→P2、字段引用检查→P3、known_unknowns→P4）是否有不该延的？
+6. 一句裁决。
+Show more
+ChatGPT said:
+CMA-KB-PLAN-R1｜Phase 1 实施计划评审
+
+评审范围：P−1 合同冻结 + P0 账本内核 + P1 查询视图
+
+本轮基于提交的实施计划进行设计审查，尚未独立检查修订后的 spec 或代码。
+
+一、BLOCKER
+4 项阻塞
+B01｜七文件提交缺少事务恢复机制
+
+不能接受目前的逐文件 os.replace 作为完整事务实现。
+
+单文件原子替换不等于多文件原子提交。即使只有一个写者，仍可能遇到：
+
+进程意外终止。
+
+磁盘空间不足或写入失败。
+
+替换过程中机器重启。
+
+查询进程读到新旧版本混合的账本。
+
+Git 可以用于版本追溯，但不能代替运行时事务。
+
+建议采用轻量级的世代目录 + 原子 CURRENT 指针，不需要引入数据库。
+
+七个数据文件始终按同一世代读取。只有新世代全部就绪并通过校验后，才切换 CURRENT。
+
+如果必须保持原有七个 JSONL 的固定路径，也可以采用事务日志、备份及启动恢复机制，但必须同时防止读取半提交账本。
+
+关闭条件：
+
+对每个持久化边界实施故障注入测试。
+
+重启后只能得到完整旧状态或完整新状态。
+
+不得将部分提交报告为成功。
+
+明确区分提交前拒绝、提交中断、已经提交但回执丢失三种状态。
+
+查询与校验必须使用同一份一致性快照。
+
+B02｜关键字段引用完整性不能全部推迟到 P3
+
+将 scope_ref、protocol_ref 等悬空引用检查放在后续审计层，意味着 T5 可以正式写入语义残缺的账本。
+
+这是账本内核的问题，不是审计扩展的问题。
+
+建议分层：
+
+校验内容
+
+	
+
+实施阶段
+
+
+
+
+引用目标是否存在
+
+	
+
+P0，HARD
+
+
+
+
+引用目标类型是否正确
+
+	
+
+P0，HARD
+
+
+
+
+必填引用是否缺失
+
+	
+
+P0，HARD
+
+
+
+
+引用范围是否语义匹配
+
+	
+
+P3
+
+
+
+
+证据内容是否充分
+
+	
+
+P3
+
+
+
+
+外部引文是否经过核验
+
+	
+
+P2/P3
+
+原则是：结构性引用完整性属于 validate，知识质量属于 audit。
+
+B03｜support_state 更新缺少证据准入条件
+
+现有计划只明确了状态转换表及 stale current 拒绝，尚未明确合法转换需要满足什么证据条件。
+
+例如，从 UNSUPPORTED 转为 SUPPORTED，即使符合状态转换表，也不能在没有任何证据边的情况下被接受。
+
+需要冻结以下最低语义合同：
+
+目标状态
+
+	
+
+最低准入条件
+
+
+
+
+UNSUPPORTED
+
+	
+
+允许无支持证据
+
+
+
+
+SUPPORTED
+
+	
+
+至少存在合法、可追溯的支持证据链
+
+
+
+
+VERIFIED
+
+	
+
+满足冻结的核验条件；未实现核验机制前不得使用
+
+
+
+
+REFUTED
+
+	
+
+存在合法反驳证据及可追溯裁决
+
+REFUTED → SUPPORTED 还必须保留原反驳记录，并登记重新支持的依据，不得只覆盖当前状态。
+
+此外，上一轮设计中的 ART 不可变身份，需要在 T5 中成为可执行的约束，而不能仅作为规范声明。
+
+B04｜T8 真实种子与测试夹具的证据身份混淆
+
+复用 fixture 作为数据构造的单一来源是合理的，但测试夹具不能成为真实知识的证据来源。
+
+目前 T8 的实体清单没有明确列出 ART、Scope、ValidationProtocol 等核心证据对象。
+
+因此，不能仅凭 fixture 中三个实验分数和关系边，将 CLM:ffill-fix 登记为 SUPPORTED。
+
+整改要求：
+
+真实种子追溯到原始 store-sales 实验文档及实际证据工件。
+
+ART 记录内容哈希及可恢复的版本身份。
+
+明确历史重建状态与适用范围。
+
+生产种子与合成负例隔离。
+
+如原始材料无法形成充分证据链，种子 Claim 必须降为 UNSUPPORTED 或 NOT_ESTABLISHED 对应的合法状态。
+
+二、RISKS
+
+编号
+
+	
+
+风险
+
+	
+
+等级
+
+
+
+
+R01
+
+	
+
+optimistic lock 检查与真正提交之间发生状态变化
+
+	
+
+高
+
+
+
+
+R02
+
+	
+
+七文件直接拼接计算 SHA256，未明确绑定文件边界及身份
+
+	
+
+中高
+
+
+
+
+R03
+
+	
+
+JSON 解析接受重复键、NaN、Infinity 等非规范数据
+
+	
+
+高
+
+
+
+
+R04
+
+	
+
+T4 任务过大，结构校验、解析行为和语义判定混在一起
+
+	
+
+中
+
+
+
+
+R05
+
+	
+
+ACTIVE 与 REFUTED 的查询语义混淆
+
+	
+
+中高
+
+
+
+
+R06
+
+	
+
+T6 支持链停在 PLAN/RUN，未到达原始 ART
+
+	
+
+高
+
+
+
+
+R07
+
+	
+
+T1–T3 规范文件分别演进，产生跨合同不一致
+
+	
+
+中高
+
+
+
+
+R08
+
+	
+
+生成视图仅展示前三条 Claim，可能被读者误解为完整知识覆盖
+
+	
+
+低
+
+
+
+
+R09
+
+	
+
+fixture 被多层测试复用，形成实现与测试的共同盲区
+
+	
+
+中
+
+
+
+
+R10
+
+	
+
+support 更新覆盖历史状态，导致知识演进不可复核
+
+	
+
+高
+
+三、IMPROVEMENTS
+I01｜维持八任务主结构，但拆分 T4、T5 的验收检查点
+
+八任务的总体顺序正确，没有必要重新划分整个 Phase 1。
+
+建议细化为：
+
+任务
+
+	
+
+内容
+
+	
+
+独立验收
+
+
+
+
+T1–T3
+
+	
+
+四份合同及基础结构
+
+	
+
+合同一致性、版本冻结
+
+
+
+
+T4a
+
+	
+
+JSONL loader、严格解析、canonical serialization、身份摘要
+
+	
+
+读取边界闭合
+
+
+
+
+T4b
+
+	
+
+实体、关系、引用及全图校验
+
+	
+
+正反例矩阵
+
+
+
+
+T5a
+
+	
+
+transaction plan、状态转换、不可变对象检查
+
+	
+
+内存事务正确性
+
+
+
+
+T5b
+
+	
+
+持久化、并发边界、故障恢复
+
+	
+
+事务完整性
+
+
+
+
+T6
+
+	
+
+查询与证据追溯
+
+	
+
+证据链及历史语义
+
+
+
+
+T7
+
+	
+
+派生视图
+
+	
+
+确定性及计数完整性
+
+
+
+
+T8
+
+	
+
+真实种子入库
+
+	
+
+端到端真实证据验证
+
+T4 合并 loader 与 validator 本身不构成设计缺陷，但分成两个独立测试检查点更利于定位失败原因。
+
+I02｜P−1 除四合同外，再冻结三个轻量级合同
+
+已有四份合同的方向正确，但不足以定义整个账本内核。
+
+合同
+
+	
+
+最低内容
+
+
+
+
+ledger-format.json
+
+	
+
+编码、换行、排序、严格 JSON、文件顺序、哈希边界
+
+
+
+
+transaction-contract.json
+
+	
+
+plan schema、事务身份、base SHA、提交状态、恢复语义
+
+
+
+
+query-contract.json
+
+	
+
+默认过滤规则、历史查询、证据链遍历、排序和输出语义
+
+不一定必须新建三个文件。如果并入 ontology 或现有契约，也应确保只有一个权威定义来源。
+
+特别建议将 ledger SHA 从直接拼接改为基于固定顺序的文件清单计算，例如依次绑定：
+
+相对文件路径。
+
+文件字节长度。
+
+文件内容 SHA256。
+
+同时单独保存 contract_bundle_sha256，覆盖 ontology、词表以及事务合同，用于绑定解释账本数据的规范版本。
+
+I03｜补齐 T4–T7 最低负对照电池
+
+以下测试建议进入 Phase 1 硬门，而不是留给后续审计。
+
+T4：读取与校验
+
+非法 JSON、非 UTF-8、JSON 根类型不是对象。
+
+重复 JSON 键。
+
+NaN、Infinity。
+
+实体 ID 前缀与实际实体类型不一致。
+
+引用存在但目标类型错误。
+
+ontology 中未定义的词表引用。
+
+关系语义方向错误。
+
+非法循环，例如 SUPERSEDES 循环。
+
+同一逻辑账本以不同输入顺序构建，canonical 输出完全一致。
+
+T5：事务及知识状态
+
+stale base SHA。
+
+同一事务内重复新增 ID。
+
+尝试改变既有 ART 的内容身份。
+
+合法状态转换但缺少必要证据。
+
+非法终态转移。
+
+support_state 更新与证据边不一致。
+
+持久化步骤中断后的恢复。
+
+提交完成但调用者未收到回执，重复执行时不得重复登记。
+
+T6：查询
+
+ACTIVE 但 REFUTED。
+
+RETRACTED 但历史上曾被支持。
+
+同时存在 SUPPORTS 和 REFUTES。
+
+合法但不完整的历史证据链。
+
+证据链存在循环时正确终止。
+
+证据工件存在与证据内容已经核验两者必须区分。
+
+T7：生成视图
+
+空账本。
+
+输入顺序变化。
+
+多于三条 active Claim 时正确披露截断。
+
+实体与关系计数同原始账本完全一致。
+
+无关运行环境变化不得改变生成内容。
+
+I04｜修订 T6 查询合同
+
+active_claim_ids = lifecycle ACTIVE 且 support_state ≠ REFUTED 的实现可以作为默认可用知识视图，但命名不准确。
+
+建议分离成三个集合：
+
+接口
+
+	
+
+语义
+
+
+
+
+active_claim_ids
+
+	
+
+lifecycle 为 ACTIVE 的全部 Claim
+
+
+
+
+default_visible_claim_ids
+
+	
+
+ACTIVE 且非 REFUTED
+
+
+
+
+actionable_claim_ids
+
+	
+
+满足特定行动所要求的证据、核验与 Scope 条件
+
+Phase 1 可以只实现前两个，第三个待 belief 和治理规则接入。
+
+另一个必须调整的地方是 support_chain，不能将其限制为固定的 RES→RUN→PLAN 路径。
+
+证据链按照 ontology 允许的关系进行受控遍历，并最终追溯到证据工件；图示为逻辑结构，不代表新增关系类型。
+
+要区分三种输出结果：
+
+完整证据链。
+
+尚未核验的证据链。
+
+不完整证据链。
+
+不得把链路缺失误报为空白或正常结束。
+
+I05｜对延后项逐项裁决
+
+延后项
+
+	
+
+裁决
+
+	
+
+条件
+
+
+
+
+known_unknowns → P4
+
+	
+
+ACCEPT
+
+	
+
+P1 至少能查询 UNSUPPORTED 与未建立主张
+
+
+
+
+refresh_refs --check → P2
+
+	
+
+ACCEPT WITH CONDITIONS
+
+	
+
+P0 已能检查 ART 的登记身份与本地证据完整性
+
+
+
+
+refresh_refs --register-version → P2
+
+	
+
+ACCEPT
+
+	
+
+P0 不允许覆盖旧 ART 身份
+
+
+
+
+字段引用检查 → P3
+
+	
+
+REJECT
+
+	
+
+存在性及类型检查必须进入 P0
+
+
+
+
+完整 belief 推导 → P4
+
+	
+
+ACCEPT
+
+	
+
+Phase 1 不输出未经标定的可信度分数
+
+
+
+
+深层知识语义审计 → P3
+
+	
+
+ACCEPT
+
+	
+
+不削弱 P0 的结构与状态不变量
+
+I06｜区分共享夹具和独立验收样本
+
+tests/kb_fixtures.py 单源复用能够减少漂移，但必须防止所有测试都通过同一套构造代码来证明自身正确。
+
+建议保留三类测试输入：
+
+共享正向 fixture：验证常规工作流。
+
+独立构建的负向 fixture：验证边界拒绝能力。
+
+真实冻结样本：验证实际仓库知识能否进入账本。
+
+T8 不应仅重新执行 T4–T7 已经通过的共享夹具，而应该是独立的现实数据验收。
+
+I07｜Phase 1 增加最终验收矩阵
+建议的 Phase 1 Release Gate
+以下为待执行的验收条件，不是本次评审的实测结果。
+
+P−1 全合同冻结且一致
+
+PENDING
+
+validate HARD = 0
+
+PENDING
+
+事务故障恢复测试全过
+
+PENDING
+
+ART 不可变性验证通过
+
+PENDING
+
+所有结构性引用闭合
+
+PENDING
+
+状态转换与证据准入一致
+
+PENDING
+
+历史状态变更可追溯
+
+PENDING
+
+端到端证据链到达 ART
+
+PENDING
+
+独立构建结果 SHA256 一致
+
+PENDING
+
+真实种子来源独立可复核
+
+PENDING
+
+现有 ExperimentIR / DecisionTrace / governance 测试无回归
+
+PENDING
+四、总体裁决
+
+approve-with-changes——认可八任务切分、TDD 路径及整体实施顺序，须在 P−1 关闭 B01–B04 后放行正式实施；无需引入数据库或扩大 Phase 1 的功能范围，但必须确保第一笔真实知识写入之前，事务、身份、引用和证据状态四个底层合同已经闭合。
+
+You said:
+# 计划评审 R2：v2 修订稿（关闭你 PLAN-R1 的 B01–B04 + 采纳 I01–I07）
+
+v2 已重写为 10 任务。逐项对应：
+
+**B01 事务恢复**：T5b 持久化 = 暂存目录 .staging-<txid>/（7 文件完整写入）→ 提交标记 .commit-<txid>.json（txid/previous_sha/new_sha/staging）→ os.replace 逐文件替换 → 追加事务日志 .transactions.jsonl（status: COMMITTED/COMMITTED_RECOVERED/ROLLED_BACK_INCOMPLETE_STAGING）→ 删标记。ledger.load_ledger 读前先 recover()：标记+暂存完整→补完替换（幂等，已移走的文件跳过）+写 COMMITTED_RECOVERED；仅暂存无标记→丢弃 ROLLED_BACK/ABANDONED；标记损坏→删。apply_plan 返回状态词表 = kernel-contracts.transaction.states：REJECTED_PRE_COMMIT / INTERRUPTED_PENDING_RECOVERY / COMMITTED / COMMITTED_IDEMPOTENT。幂等：tx_log 已有同 transaction_id 的 COMMITTED* 记录→直接返回登记的 new_sha，零写入。故障注入测试：monkeypatch os_replace 第 3 次调用抛 OSError → INTERRUPTED_PENDING_RECOVERY → load_ledger 恢复后新实体可见+日志含 COMMITTED_RECOVERED；无标记的遗弃暂存被丢弃且账本字节不变。
+
+**B02 字段引用完整性进 P0**：ontology.json 每类型加 ref_fields（Claim.scope_ref→Scope；MetricResult.protocol_ref→ValidationProtocol；ExperimentRun/Hypothesis.plan_ref→ExperimentPlan；Submission 3 个 ref；LeaderboardSnapshot 3 个 ref）。validate HARD 检查 REF_EMPTY / REF_MISSING_TARGET / REF_BAD_TYPE（目标实体类型必须等于声明类型）。测试：删 Scope 实体→REF_MISSING_TARGET；scope_ref 指向 MetricDefinition→REF_BAD_TYPE。语义/质量层仍留 P2/P3。
+
+**B03 证据准入+ART 不可变**：_build_staged 在转移表校验后执行：→SUPPORTED 需 staged 图中存在指向该 Claim 的 SUPPORTS 边（否则 ADMISSION_FAILED）；→VERIFIED 一律 VERIFIED_LOCKED_P1；→REFUTED 需 REFUTES 边；REFUTED→SUPPORTED 需 update 带 reinstate_basis（否则 REINSTATE_BASIS_REQUIRED），边只增不删（账本 append-only，无删边操作）。ART：add_entities 中已存在的 EvidenceArtifact id 以不同 sha256/path 再登记→ART_IDENTITY_CONFLICT。检查在内存暂存图上执行（=== GPT B01 说的"对拟写入图执行"），之后全图 validate 再跑一遍。
+
+**B04 种子诚实性**：T10 独立脚本 scripts/kb/seed_store_sales.py（不 import 夹具）：ART 的 sha256 对真实 lesson 文档运行时实算；CLM:ffill-fix 以 UNSUPPORTED 立项，经 support_update 升 SUPPORTED，其 SUPPORTED 由 3 条边满足准入——其中 ART:lesson-doc→CLM 的 SUPPORTS 边把真实文档挂为证据工件，端到端链 CHAIN_COMPLETE；CLM:zero-fill 的 RETRACTED+REFUTED 经 REFUTES 边（RES:v2）；RES/RUN/PLAN 的 RECONSTRUCTED/UNSUPPORTED 限制写在 limitations 字段；合成负例只在测试内联，不进生产账本。验收测试读 seed-plan.json 断言 ART sha 与账本一致。
+
+**采纳的改进**：I01 检查点拆为 T4a(loader)/T4b(validate)/T5a(内存语义)/T5b(持久化)；I02 冻结第三合同 kb/ontology/kernel-contracts.json（ledger_format/transaction/query 三节）；身份摘要改 manifest-v1 = sha256(canonical([{path,bytes,sha256}×7 固定序]))，另 build.py 输出 contract_bundle_sha256（5 份契约字节拼接）；I03 负例电池：严格解析（重复键/NaN/根非对象）、BAD_PREFIX、REL_CYCLE（SUPERSEDES/EVOLVED_INTO 环 DFS）、顺序无关 identity、ART 冲突、准入拒绝、中断/重放、环截断、空账本稳定、截断披露；I04 三视图 active/default_visible/actionable(P3+)，support_chain 首行 CHAIN_STATUS（三态）+ visited 截断标注 CYCLE_CUT + 深度截断 DEPTH_CUT + REV_FOLLOW 遍历表测试钉死关系在端点矩阵内；I05 字段引用进 P0（已述），P1 增 claims --unsupported；I06 三类输入分离；I07 Release Gate 11 项清单进计划尾。
+
+请给最终裁决：approve / approve-with-changes / reject。若有 blocker，请只列真正阻止开工的。
+Show more
+ChatGPT said:
+CMA-KB-PLAN-R2｜v2 终审
+
+裁决：approve-with-changes
+
+本轮十任务切分合理，原 B02 已关闭，I01–I07 整体采纳充分。不再要求调整实施架构，但仍有两项真正阻塞开工的合同缺口。
+
+BLOCKER
+B01-R2｜事务恢复仍存在不可恢复分支
+
+标记损坏 → 删除标记 不可接受。如果部分文件已经替换，删除标记将使混合状态失去恢复依据。
+
+最小整改：
+
+损坏标记必须 fail-closed，禁止继续读取或写入账本。
+
+恢复时逐文件验证目标 SHA256，不得仅凭暂存文件已移走就认定替换成功。
+
+恢复期间禁止其他读写操作观察中间状态。
+
+相同 transaction_id 必须绑定相同事务内容摘要，否则拒绝重放。
+
+明确标记、数据文件及事务日志的持久化顺序，并处理日志追加后、标记删除前的中断。
+
+无须改用世代目录，现有恢复日志方案满足上述条件即可。
+
+B03-R2｜证据准入仍可绕过状态转换检查
+
+目前准入描述集中于 support_updates，尚未明确直接通过 add_entities 创建 SUPPORTED、VERIFIED 或 REFUTED Claim 时是否执行同样的检查。
+
+最小整改：
+
+证据准入覆盖新增实体、状态更新及最终拟提交全图。
+
+SUPPORTS/REFUTES 边必须具有合法、可追溯的证据来源，单纯存在关系边不等于证据充分。
+
+CHAIN_COMPLETE 仅表示证据链结构完整，不代表历史重建证据已经得到独立验证。
+
+T10 可以保留真实 lesson 文档作为证据，但须明确该文档所能支撑的主张范围，并绑定可恢复的历史版本。
+
+上轮整改关闭状态
+
+项目
+
+	
+
+裁决
+
+
+
+
+B01 事务恢复
+
+	
+
+部分关闭
+
+
+
+
+B02 字段引用完整性
+
+	
+
+关闭
+
+
+
+
+B03 证据准入与 ART 不可变
+
+	
+
+部分关闭
+
+
+
+
+B04 种子诚实性
+
+	
+
+设计层关闭
+
+
+
+
+I01–I07
+
+	
+
+接受
+
+以上是基于 v2 修订摘要的设计裁决，未执行代码级验证。
+
+最终裁决：approve-with-changes。仅需将上述两项补入 T4b/T5a/T5b 的合同与验收测试，即可进入 Phase 1 实施，无须再进行完整计划重审。
+
+ChatGPT can make mistakes. Check important info.
+Latest response
+
+
+
+
+6.2 Sol High

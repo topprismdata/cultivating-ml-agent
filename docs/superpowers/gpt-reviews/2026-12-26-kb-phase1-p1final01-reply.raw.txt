@@ -1,0 +1,258 @@
+设计评审升级
+You said:
+# 最终交付验收请求：Phase 1 实施完成（你 R3 AUTHORIZED 的十任务计划）
+
+分支 upgrade/auditable-kb（df4705c → b8ba5f67c3，18 commits）。按 v3.1 十任务 TDD 实施完成，Release Gate 13 项逐项勾毕。
+
+## 运行证据（本机实跑）
+- python scripts/kb/validate.py → OK 11 entities 7 relations（HARD=0）
+- python -m pytest tests/test_kb_*.py -q → 72 passed
+- 全仓 python -m pytest tests/ -q → 292 passed, 7 skipped（基线 224 passed/7 skipped；skips 与基线相同）
+- 端到端：query.py support CLM:store-sales:ffill-fix → CHAIN_STATUS: CHAIN_COMPLETE + 到达 ART:store-sales:lesson-doc（sha256 c123155c…）+ CHAIN_NOTE 声明；claim zero-fill --history → REFUTED/RETRACTED + <-REFUTES-- RES:v2；build.py --write 生成 GRAPH/GROWTH（contract_bundle_sha256 426b3ed6…，ledger_identity d0154dce… == 种子 COMMITTED new_sha）
+
+## 你 R3 两项强制条件关闭证据
+- R3-01 锁：.lock 写 {pid, started(start-time token)}；失效判定=属主 pid 死 或 start-token 不匹配；回收=原子 rename .lock.stale-<pid> → unlink → 重试；活锁 LOCK_TIMEOUT（KB_LOCK_TIMEOUT 可调）/损坏锁 CORRUPT_LOCK fail-closed 且保留锁文件；持久化保证范围冻进 kernel-contracts（process_crash=GUARANTEED / power_loss=NOT_GUARANTEED P1 无 fsync）。独立子进程测试：T4a 死进程锁遗留回收；T7 子进程 swap 中途 os._exit(9) → 父进程 load 回收锁并按内容补完 COMMITTED_RECOVERED。
+- R3-02 ART：_qualifies(EvidenceArtifact)=64hex 且 _art_obtainable（相对 kb_root 的文件存在且实测 sha256 一致）；validate HARD ART_UNOBTAINABLE/ART_SHA_MISMATCH/ART_REVISION_MISSING/ART_REVISION_MISMATCH（git show revision:path 实测 sha256）；种子 ART 绑 revision=lesson 最后修改 commit 40 位对象 id + recoverable_from=git + authority_scope；负对照：合法 64hex 但文件缺失 → ADMISSION_FAILED（T5a 测试）+ ART_UNOBTAINABLE（T4b 测试）。
+
+## 计划外修订（均有 ledger Ruling 记录）
+- 7 处计划缺陷在 TDD 中被发现并修正（含：计划代码的 CHAIN_INCOMPLETE 推导逻辑、test_three_views 期望 RETRACTED 主张在 ACTIVE 视图、T5b seeded_root 夹具缺 RES:v1 实体、ontology files 映射 ExperimentRun 归 experiments.jsonl、identity 顺序无关改经 serialize 规范化、审计脚本 CRLF 写字节、测试断言对齐冻结契约文本）。
+
+## 独立 fresh reviewer 复审（整分支 diff df4705c..b8ba5f67c3 前一版 + 修复后回归）
+裁决 With fixes：0 Critical / 3 Important / 5 Minor / 16 declined。3 个 Important 已全部修复（各配 RED→GREEN 回归测试，suite 292/292）：
+1) 回执丢失窗口后的首次重放返回 BASE_SHA_CONFLICT（且同窗同 txid 不同内容可绕过 TXID_REUSE_CONFLICT）→ kb_commit 在 _recover_locked 之后、BASE_SHA 检查之前重新查 tx 日志（幂等 + 复用冲突都在同调用内生效）。测试 test_replay_after_receipt_loss_window_without_load。
+2) 无环菱形 DAG 被误报 REL_CYCLE（单向 DFS 全局 seen）→ on-stack 标记 + done 集，报环携带实际关系名。测试 test_supersedes_diamond_is_not_a_cycle。
+3) build.py 在 --kb-root 场景把默认根身份写进视图 → kb_root 贯穿 _contract_bundle_sha / ledger_identity_sha。测试 test_contract_bundle_and_identity_follow_kb_root。
+5 个 Minor 记入 ledger deferred（重复 id 抛 LedgerError 而非 CommitRefused、BAD_VOCAB KeyError 契约漂移、query 菱形重访标 CYCLE_CUT、CLI traceback 等）。
+
+请裁决：Phase 1 是否验收通过（approve / approve-with-changes / reject），若 approve-with-changes 请只列真正阻止验收的项。
+Show more
+Worked for 48s
+ChatGPT said:
+CMA-KB-PHASE1-FINAL-R1｜最终交付验收
+
+候选版本：b8ba5f67c3
+裁决：approve-with-changes
+
+验收结果
+
+验收项目
+
+	
+
+裁决
+
+
+
+
+十任务实施及 Release Gate 13 项
+
+	
+
+PASS
+
+
+
+
+账本结构校验 HARD=0
+
+	
+
+PASS
+
+
+
+
+KB 专项测试 72 passed
+
+	
+
+PASS
+
+
+
+
+全仓回归 292 passed / 7 skipped
+
+	
+
+PASS
+
+
+
+
+R3-01 进程崩溃恢复
+
+	
+
+PASS，剩余并发边界待确认
+
+
+
+
+R3-02 ART 身份及可恢复性
+
+	
+
+PASS
+
+
+
+
+3 项 Important 整改
+
+	
+
+PASS
+
+
+
+
+真实种子端到端证据链
+
+	
+
+PASS
+
+
+
+
+5 项 Minor 延后处置
+
+	
+
+ACCEPT
+
+唯一剩余验收条件
+
+P1-FINAL-01｜失效锁并发回收的互斥保证
+
+当前证据证明了单个后继进程能够安全回收失效锁，但尚未证明多个进程同时尝试回收同一个失效锁时，不会误回收另一进程刚取得的新锁。
+
+原子 rename 本身不能保证整个锁身份检查与回收过程的原子性。
+
+最低关闭条件：
+
+确认失效锁回收机制不会移除已经更换属主的有效锁。
+
+增加两个独立进程竞争回收同一失效锁的回归测试，验证互斥始终成立。
+
+这是对既有 R3-01 合同的最后一个边界确认，不是新增功能要求。如果实现已经覆盖，只需补充对应证据，无须修改代码。
+
+验收范围声明
+
+我尝试通过 GitHub 读取 topprismdata/cultivating-ml-agent 的候选 commit，但远端返回 404，且未找到对应分支。因此，上述 PASS 均基于你提交的运行证据和复审回执，不冒充独立代码检查或测试复跑。
+
+最终裁决：approve-with-changes。仅保留 P1-FINAL-01 一项验收条件，其余全部接受；关闭后可直接登记 Phase 1 APPROVED，无须重新进行完整验收。
+
+You said:
+# P1-FINAL-01 关闭回报（你最终验收的唯一剩余条件）
+
+提交：bc4b51a478（候选版本 b8ba5f67c3 + 本修复 = bc4b51a478）。按你的最低关闭条件实现并实测：
+
+1) 「不会移除已经更换属主的有效锁」——机制：
+- 锁获取改为原子创建：临时文件写全内容 + os.link 到 .lock（无空文件窗口；不支持硬链接的 FS 回退 O_EXCL）。
+- 失效锁回收由短生命周期互斥 .lock.reclaim 串行化（同样原子创建；持锁者崩溃时按同一内容校验规则回收该 guard）。持 guard 期间：lf 仍存在 → 新的获取者无法建新锁；其他回收者无法 rename；因此「判定 stale → rename」之间锁不可能换属主。
+- rename 之后仍做内容校验：搬走的字节必须 == 判定时读到的 stale 字节，才允许 unlink；不一致（换属主）→ 用硬链接原子放回（不覆盖已存在的新锁）并返回 False，绝不删除；再不一致且放回失败 → fail-closed LedgerError RECLAIM_RACE。Windows 共享冲突的 PermissionError 视为瞬时竞争重试。
+- 回归测试 test_reclaim_never_removes_lock_that_changed_owner：判定字节为 dead/实际文件已换为存活进程字节 → 调用后 .lock 存在且字节完好、无 .lock.stale-* 残留。RED→GREEN。
+
+2) 「两个独立进程竞争回收同一失效锁的回归测试」：
+- test_concurrent_stale_lock_reclaim_is_mutually_exclusive：先由子进程 os._exit(7) 留下失效锁；再起 3 个独立子进程（各 3 轮，持锁写入 START/END 事件并 sleep 0.05s），断言事件流严格 START→同 pid END 配对、无任何重叠，锁文件最终消失。连跑 3 次全绿。RED（修复前子进程崩溃/竞争）→GREEN。
+
+运行证据：tests/test_kb_ledger.py 14 passed；tests/test_kb_*.py 74 passed；全仓 tests/ 294 passed / 7 skipped（与基线同 skip）；validate.py OK 11 entities 7 relations。
+
+请给最终签收：P1-FINAL-01 是否关闭、Phase 1 是否登记 APPROVED（approve / approve-with-changes / reject）。
+Show more
+ChatGPT said:
+CMA-KB-PHASE1-FINAL-R2｜正式签收
+Phase 1
+APPROVED
+最终候选版本：bc4b51a478
+
+验收项目
+
+	
+
+结果
+
+
+
+
+P1-FINAL-01 失效锁并发回收
+
+	
+
+PASS
+
+
+
+
+已更换属主的有效锁保护
+
+	
+
+PASS
+
+
+
+
+独立进程竞争回收互斥
+
+	
+
+PASS
+
+
+
+
+KB 专项测试
+
+	
+
+74 passed
+
+
+
+
+全仓回归
+
+	
+
+294 passed / 7 skipped
+
+
+
+
+账本校验
+
+	
+
+HARD=0
+
+
+
+
+未关闭阻塞项
+
+	
+
+0
+
+接受本次整改机制及 RED→GREEN 回归证据。P1-FINAL-01 正式关闭，不再追加验收条件。
+
+验收范围： 本次基于提交的实施证据签收，未独立复跑代码。原有单写者架构及断电恢复不保证等范围限制继续有效。
+
+P1-FINAL-01：CLOSED
+
+Phase 1：APPROVED
+
+最终裁决：approve
+
+允许关闭 Phase 1，冻结 bc4b51a478 作为已验收基线，并进入下一阶段的设计与实施计划评审。
+
+Is this conversation helpful so far?
+Latest response
+
+
+
+
+6.2 Sol High

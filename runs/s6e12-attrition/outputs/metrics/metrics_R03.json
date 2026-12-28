@@ -1,0 +1,49 @@
+{
+  "run": "R03_te_glm",
+  "smoke": false,
+  "n_folds": 5,
+  "fold_aucs": [
+    [
+      0.83077,
+      0.836259,
+      0.835768
+    ],
+    [
+      0.830855,
+      0.836607,
+      0.836268
+    ],
+    [
+      0.83028,
+      0.835402,
+      0.835032
+    ],
+    [
+      0.831351,
+      0.837152,
+      0.83658
+    ],
+    [
+      0.830464,
+      0.83622,
+      0.835909
+    ]
+  ],
+  "oof_lr": 0.830742,
+  "oof_lgb": 0.836325,
+  "oof_xgb": 0.835906,
+  "oof_blend": 0.836493,
+  "blend_weights": [
+    0.0,
+    0.6,
+    0.4
+  ],
+  "baseline_cv": 0.835279,
+  "te_m": 20,
+  "te_cols": 30,
+  "elapsed_sec": 916.7,
+  "artifacts": {
+    "submission": "outputs\\submissions\\submission_r03_te_glm.csv",
+    "oof": "outputs\\oof\\oof_R03.csv"
+  }
+}

@@ -1,0 +1,295 @@
+{
+  "competition": "playground-series-s6e12",
+  "train_shape": [
+    699689,
+    29
+  ],
+  "test_shape": [
+    299867,
+    28
+  ],
+  "sample_submission_shape": [
+    299867,
+    2
+  ],
+  "sample_submission_columns": [
+    "id",
+    "attrition"
+  ],
+  "target_col": "attrition",
+  "id_col": "id",
+  "target_counts": {
+    "No": 575202,
+    "Yes": 124487
+  },
+  "target_positive_label": "Yes",
+  "target_positive_rate": 0.177918,
+  "n_numeric_features": 21,
+  "n_categorical_features": 6,
+  "numeric_features": [
+    "age",
+    "job_level",
+    "monthly_income",
+    "stock_option_level",
+    "salary_hike_pct",
+    "years_at_company",
+    "total_working_years",
+    "years_since_promotion",
+    "num_prior_companies",
+    "commute_minutes",
+    "overtime_hours_per_week",
+    "business_travel_days_per_year",
+    "training_hours",
+    "manager_support_score",
+    "burnout_score",
+    "engagement_score",
+    "work_life_balance_score",
+    "performance_rating",
+    "last_review_score",
+    "perceived_ai_job_risk",
+    "uses_ai_tools_at_work"
+  ],
+  "categorical_features": [
+    "gender",
+    "marital_status",
+    "education_level",
+    "department",
+    "job_role",
+    "work_mode"
+  ],
+  "categorical_cardinality": {
+    "gender": 4,
+    "marital_status": 3,
+    "education_level": 4,
+    "department": 8,
+    "job_role": 25,
+    "work_mode": 3
+  },
+  "missing": {
+    "train": {},
+    "test": {}
+  },
+  "id_ranges": {
+    "train": [
+      0,
+      699688
+    ],
+    "test": [
+      699689,
+      999555
+    ]
+  },
+  "duplicate_ids": {
+    "train": 0,
+    "test": 0
+  },
+  "train_equals_test_ids": 0,
+  "numeric_describe": {
+    "age": {
+      "count": 699689.0,
+      "mean": 35.4453,
+      "std": 7.5457,
+      "min": 21.0,
+      "25%": 30.0,
+      "50%": 35.0,
+      "75%": 41.0,
+      "max": 64.0
+    },
+    "job_level": {
+      "count": 699689.0,
+      "mean": 2.8321,
+      "std": 1.0709,
+      "min": 1.0,
+      "25%": 2.0,
+      "50%": 3.0,
+      "75%": 4.0,
+      "max": 5.0
+    },
+    "monthly_income": {
+      "count": 699689.0,
+      "mean": 6798.912,
+      "std": 2230.3418,
+      "min": 1500.0,
+      "25%": 5199.0,
+      "50%": 6405.0,
+      "75%": 8102.0,
+      "max": 21073.0
+    },
+    "stock_option_level": {
+      "count": 699689.0,
+      "mean": 0.8738,
+      "std": 0.8511,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 1.0,
+      "75%": 1.0,
+      "max": 3.0
+    },
+    "salary_hike_pct": {
+      "count": 699689.0,
+      "mean": 11.7867,
+      "std": 2.7754,
+      "min": 0.0,
+      "25%": 9.9,
+      "50%": 11.8,
+      "75%": 13.6,
+      "max": 22.6
+    },
+    "years_at_company": {
+      "count": 699689.0,
+      "mean": 6.7615,
+      "std": 3.1596,
+      "min": 0.0,
+      "25%": 4.9,
+      "50%": 7.0,
+      "75%": 9.0,
+      "max": 18.1
+    },
+    "total_working_years": {
+      "count": 699689.0,
+      "mean": 11.5222,
+      "std": 4.5893,
+      "min": 0.0,
+      "25%": 9.0,
+      "50%": 11.9,
+      "75%": 14.7,
+      "max": 30.4
+    },
+    "years_since_promotion": {
+      "count": 699689.0,
+      "mean": 1.6672,
+      "std": 1.2878,
+      "min": 0.0,
+      "25%": 0.7,
+      "50%": 1.4,
+      "75%": 2.4,
+      "max": 11.1
+    },
+    "num_prior_companies": {
+      "count": 699689.0,
+      "mean": 1.6621,
+      "std": 1.1258,
+      "min": 0.0,
+      "25%": 1.0,
+      "50%": 2.0,
+      "75%": 2.0,
+      "max": 8.0
+    },
+    "commute_minutes": {
+      "count": 699689.0,
+      "mean": 31.5159,
+      "std": 17.1651,
+      "min": 0.0,
+      "25%": 21.0,
+      "50%": 35.0,
+      "75%": 44.0,
+      "max": 71.0
+    },
+    "overtime_hours_per_week": {
+      "count": 699689.0,
+      "mean": 6.0955,
+      "std": 3.5496,
+      "min": 0.0,
+      "25%": 3.5,
+      "50%": 5.4,
+      "75%": 8.0,
+      "max": 34.8
+    },
+    "business_travel_days_per_year": {
+      "count": 699689.0,
+      "mean": 10.5193,
+      "std": 7.706,
+      "min": 0.0,
+      "25%": 5.0,
+      "50%": 7.0,
+      "75%": 18.0,
+      "max": 38.0
+    },
+    "training_hours": {
+      "count": 699689.0,
+      "mean": 22.6029,
+      "std": 9.3875,
+      "min": 0.0,
+      "25%": 16.0,
+      "50%": 23.0,
+      "75%": 29.0,
+      "max": 49.0
+    },
+    "manager_support_score": {
+      "count": 699689.0,
+      "mean": 6.7099,
+      "std": 1.6085,
+      "min": 1.0,
+      "25%": 5.6,
+      "50%": 6.8,
+      "75%": 7.8,
+      "max": 10.0
+    },
+    "burnout_score": {
+      "count": 699689.0,
+      "mean": 3.8677,
+      "std": 1.3591,
+      "min": 1.0,
+      "25%": 2.9,
+      "50%": 3.9,
+      "75%": 4.7,
+      "max": 10.0
+    },
+    "engagement_score": {
+      "count": 699689.0,
+      "mean": 6.5865,
+      "std": 1.2958,
+      "min": 1.0,
+      "25%": 5.7,
+      "50%": 6.6,
+      "75%": 7.5,
+      "max": 10.0
+    },
+    "work_life_balance_score": {
+      "count": 699689.0,
+      "mean": 6.2751,
+      "std": 1.0396,
+      "min": 1.0,
+      "25%": 5.6,
+      "50%": 6.3,
+      "75%": 6.9,
+      "max": 9.9
+    },
+    "performance_rating": {
+      "count": 699689.0,
+      "mean": 3.6178,
+      "std": 0.5583,
+      "min": 2.0,
+      "25%": 3.0,
+      "50%": 4.0,
+      "75%": 4.0,
+      "max": 5.0
+    },
+    "last_review_score": {
+      "count": 699689.0,
+      "mean": 8.4328,
+      "std": 0.9694,
+      "min": 2.9,
+      "25%": 7.8,
+      "50%": 8.5,
+      "75%": 9.1,
+      "max": 10.0
+    },
+    "perceived_ai_job_risk": {
+      "count": 699689.0,
+      "mean": 4.91,
+      "std": 1.6706,
+      "min": 1.0,
+      "25%": 3.8,
+      "50%": 4.9,
+      "75%": 6.1,
+      "max": 10.0
+    },
+    "uses_ai_tools_at_work": {
+      "count": 699689.0,
+      "unique": 2.0,
+      "top": 1.0,
+      "freq": 425299.0
+    }
+  }
+}

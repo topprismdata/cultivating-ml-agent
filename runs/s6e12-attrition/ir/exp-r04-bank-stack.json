@@ -1,0 +1,28 @@
+{
+  "ir_version": "0.1.0",
+  "experiment_id": "R04_bank_stack",
+  "competition": "playground-series-s6e12",
+  "created_at_utc": "2026-12-26T22:55:00Z",
+  "hypothesis": "HYP:s6e12:r04-bank-stack",
+  "knowledge_basis": [
+    "LIT:s6e12:lucasbnas435-repo (11_bank_stack: nested LR stack 0.83785/0.83878; partner blends 0.8395x)",
+    "bank README (dariushafshar/s6e12-oof-super-bank): nested stack OOF 0.83784, public-board ~+0.001"
+  ],
+  "method": {
+    "bank": "dariushafshar/s6e12-oof-super-bank (393 in-stack shared members, SKF5-seed42, float32 logits)",
+    "stack": "nested LR stack (bank's fit_lr Newton ridge, C in {3e-5..3e-2} leave-one-fold-out)",
+    "own_member": "R03 logit blend OOF appended as 394th member (adds_anything quantified)",
+    "partner_blends": "rank blend w in {0.05, 0.10} with malyshevdanil (LB 0.83953) and goodpjw2008 (LB 0.83956) honest partner files; NARWHAL-style leaky files excluded by policy"
+  },
+  "expected_outcome": "stack OOF ~0.8378 (+0.0026 vs R02 baseline); partner blends submitted LB ~0.8390-0.8396",
+  "gates": {
+    "G1_preregistration": "PASS (this IR committed before run)",
+    "G2_data_integrity": "PASS (bank sha256 per member verified by bank collector; folds file checked)",
+    "G3_validation_protocol": "PASS (same folds; partner test-side blends are LB-only, no OOF claim)",
+    "G4_evaluation_gates": "evaluation_gate vs baseline 0.835279; LB claims only via RES+LeaderboardSnapshot",
+    "G5_decision_trace": "record after LB",
+    "G6_budget": "single stack run ~15-25 min"
+  },
+  "content_hash": "5b229053e8d13f0b58d8d4b80deed9af7aa9f6157d3f7a17f2ab86896273d8e8",
+  "code_revision": "08782c9d16e1efd12e16b02ade72de08c03a68b8"
+}

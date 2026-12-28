@@ -1,0 +1,82 @@
+{
+  "version": "1.0.0",
+  "frozen_at": "2026-12-26",
+  "ledger_format": {
+    "identity": "manifest-v1",
+    "encoding": "utf-8",
+    "newline": "\n",
+    "one_json_object_per_line": true,
+    "blank_lines_ignored": true,
+    "file_order": ["assets", "domain", "evaluations", "experiments", "knowledge", "learning", "relations"],
+    "canonical_json": {"sort_keys": true, "separators": [",", ":"], "ensure_ascii": false},
+    "identity_formula": "sha256(canonical_json([{path,bytes,sha256} x7 in file_order]))",
+    "strict_parse": {"reject_duplicate_keys": true, "reject_nan_infinity": true, "root_must_be_object": true}
+  },
+  "transaction": {
+    "entry": "scripts/kb/kb_commit.py",
+    "states": ["REJECTED_PRE_COMMIT", "INTERRUPTED_PENDING_RECOVERY", "COMMITTED", "COMMITTED_IDEMPOTENT"],
+      "staging_dir": "kb/data/.staging-<txid>/",
+      "txid_charset": "^[A-Za-z0-9._-]{1,120}$; TXID_INVALID fail-closed before lock (txid becomes the staging dir name; Windows reserved chars must never reach mkdir)",
+    "commit_marker": "kb/data/.commit-<txid>.json",
+    "marker_fields": ["transaction_id", "plan_digest", "previous_sha", "new_sha", "staging", "files"],
+    "tx_log": "kb/data/.transactions.jsonl",
+    "tx_log_statuses": {"committed": ["COMMITTED", "COMMITTED_RECOVERED"], "rolled_back": ["ROLLED_BACK_INCOMPLETE_STAGING"], "committed_prefix": "COMMITTED"},
+    "lock": {
+      "path": "kb/data/.lock",
+      "acquire": "atomic create: write full JSON {pid, started} to .lock.tmp-<pid> then os.link to .lock (O_CREAT|O_EXCL fallback where hard links are unsupported); timeout KB_LOCK_TIMEOUT (default 5s) -> LOCK_TIMEOUT",
+      "stale": "owner pid not alive OR start-token mismatch (same host); reclaim NEVER force-deletes a live or unidentified lock: only the .lock.reclaim guard holder may rename the lock to .lock.stale-<pid>, verify moved bytes == judged-stale bytes, then unlink",
+      "guard": {
+        "path": "kb/data/.lock.reclaim",
+        "policy": "only the guard holder may rename/reclaim a stale lock; guard itself is reclaimed by the same content-verified stale rule when its holder died; while the guard is held no acquirer can create a fresh lock and no other reclaimer can rename"
+      },
+      "changed_owner": "if moved bytes != judged-stale bytes the lock is restored via atomic hard link and never deleted; restore failure -> FAIL_CLOSED RECLAIM_RACE",
+      "transient_windows_conflicts": "PermissionError while reading/creating/unlinking/renaming lock files is retried (short bounded loop); persistent failure -> FAIL_CLOSED LOCK_READ_FAILED / LOCK_RELEASE_FAILED",
+      "corrupt_lock": "FAIL_CLOSED (CORRUPT_LOCK; manual clear after confirming no writer)"
+    },
+    "durability_scope": {
+      "process_crash": "GUARANTEED via atomic file ops + marker recovery",
+      "power_loss": "NOT_GUARANTEED in P1: no fsync contract; after power loss check ledger_identity_sha + validate"
+    },
+    "same_txid_digest_binding": "TXID_REUSE_CONFLICT",
+    "persistence_order": ["write staging files", "write commit marker", "os.replace per file in file_order", "append tx log", "unlink marker", "remove staging"],
+    "recovery": {
+      "runs": "under lock, before every read/write (load_ledger/apply_plan)",
+      "verify": "per_file_target_sha256: skip target already == new manifest; replace only staged file verified == new manifest; then decide by content identity: identity==new_sha -> COMMITTED_RECOVERED (if not logged) or CLEANUP_AFTER_LOGGED_COMMIT; identity==previous_sha -> ROLLED_BACK_INCOMPLETE_STAGING; else fail-closed",
+      "corrupt_marker": "FAIL_CLOSED",
+      "unknown_state": "FAIL_CLOSED (LedgerError UNRECOVERABLE_MIXED_STATE; marker+staging kept; no read/write until resolved)",
+      "abandoned_staging": "discard without marker"
+    },
+    "interruption_contract": "swap failure leaves marker+staging for recovery; caller gets INTERRUPTED_PENDING_RECOVERY; log-append crash is resolved by content identity on next recovery; next load decides by content identity",
+    "idempotency": "same transaction_id + same plan_digest already COMMITTED* in tx_log -> return logged new_sha, no writes; different plan_digest -> TXID_REUSE_CONFLICT",
+    "art_immutability": "EvidenceArtifact id re-registered with different sha256/path -> ART_IDENTITY_CONFLICT",
+    "admission": {
+      "applies_to": ["support_updates", "add_entities", "final_staged_graph"],
+      "qualifying_evidence": {
+        "MetricResult": {"field": "evidence_state", "equals": "AVAILABLE"},
+        "EvidenceArtifact": {"field": "sha256", "regex": "^[0-9a-f]{64}$", "and": "OBTAINABLE: file at path (relative to kb_root) exists and contains exactly the recorded sha256 bytes"},
+        "LiteratureSource": {"field": "verify_state", "equals": "VERIFIED"},
+        "LeaderboardSnapshot": {"field": "score", "nonempty": true},
+        "Submission": {"field": "prediction_artifact_ref", "resolvable": true}
+      },
+      "to_SUPPORTED": "staged graph must contain >=1 ontology-legal SUPPORTS edge to the claim whose source satisfies qualifying_evidence",
+      "to_VERIFIED": "VERIFIED_LOCKED_P1 (verification mechanism not implemented)",
+      "to_REFUTED": "staged graph must contain >=1 ontology-legal REFUTES edge to the claim whose source satisfies qualifying_evidence",
+      "REFUTED_to_SUPPORTED": "update must carry reinstate_basis; REFUTES edges are append-only, never removed",
+      "entity_creation": "claims created via add_entities with SUPPORTED/REFUTED/VERIFIED go through the same admission on the final staged graph"
+    }
+  },
+  "artifact_integrity": {
+    "validate_checks": ["ART_UNOBTAINABLE", "ART_SHA_MISMATCH", "ART_REVISION_MISSING", "ART_REVISION_MISMATCH"],
+    "git_revision": "recoverable_from=git requires a 40-hex revision (immutable git object id); validate verifies sha256(git show revision:path) == recorded sha256; git unavailable -> WARN ART_GIT_UNCHECKED"
+  },
+  "query": {
+    "views": {
+      "active_claim_ids": "lifecycle==ACTIVE 的全部 Claim",
+      "default_visible_claim_ids": "ACTIVE 且 support_state!=REFUTED",
+      "actionable_claim_ids": "Phase 3+（治理规则+belief 接入后实现）"
+    },
+    "support_chain_statuses": ["CHAIN_COMPLETE", "CHAIN_INCOMPLETE", "UNSUPPORTED"],
+    "chain_semantics": "受控遍历到 EvidenceArtifact=COMPLETE；只有非工件证据=INCOMPLETE；无 SUPPORTS 入边=UNSUPPORTED；环用 visited 截断并标注 CYCLE_CUT",
+    "chain_complete_disclaimer": "CHAIN_COMPLETE 仅表示证据链结构完整（到达 EvidenceArtifact 且经 sha256 引用），不代表工件内容已获得独立核验"
+  }
+}

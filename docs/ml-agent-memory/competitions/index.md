@@ -17,6 +17,7 @@ timestamp: 2026-06-18T00:00:00Z
 * [s6e4 — Irrigation Prediction](s6e4.md) — Private LB 0.98150
 * [s6e5 — F1 Pit Stop Prediction](s6e5.md) — Private LB 0.9526
 * [s6e6 — Stellar Class Prediction](s6e6.md) — **进行中**, best schema8 single Public LB 0.96719
+* [s6e12 — Predicting Employee Attrition](s6e12.md) — **进行中**（截止 12-31），框架验证 R01 baseline CV 0.835241 / LB 0.83676
 
 ### 时间序列比赛
 * [store-sales — RMSLE](store-sales.md) — Public LB 1.90248 (v3 ffill 修复)
