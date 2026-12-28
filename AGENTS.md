@@ -344,6 +344,34 @@ After completing an experiment or finding a breakthrough:
 | **BUDGET-FILLING attack (sim code comp)** | AI Agent Security | 39 → 62 LB | Fill 97% of 9000s budget per model |
 | **Monkey-patch numpy 2.0** | Biohub | Made v16/v17 work | `_center`, `_blas_supports_fpe` shims |
 
+## Agent Runtime Discipline (measured from session history)
+
+Measured over 172 session transcripts (2026-09-26 → 2026-12-28; 14,253 bash calls):
+
+| tool | calls | wall-time |
+|------|------:|----------:|
+| wait | 1,270 | 83.1 h |
+| bash | 16,601 | 76.9 h |
+| eval | 2,646 | 26.8 h |
+| ask | 31 | 22.1 h (human) |
+| write | 2,033 | 13.4 h |
+| read | 6,035 | 12.3 h |
+| edit | 3,473 | 8.3 h |
+
+Rules that cut avoidable waiting and retries:
+
+1. **Long jobs run as background jobs with `notify`, not `sleep`-polls.** Start
+   the job, let `notify` push the completion line, do other work meanwhile, and
+   `wait` only when blocked. `sleep N; tail` wastes one tool call per poll.
+2. **Edit files with the `edit`/`write` tools, never via Python heredoc.**
+   Heredoc rewrites caused 129 bash Tracebacks and CRLF/noise diffs that needed
+   re-reads and amends.
+3. **`name` (service mode) never combines with `timeout`.** 24 history calls
+   failed with that argument error; use `name` + `ready` for servers and a
+   plain finite command otherwise.
+4. **Size every `eval`/`bash` deadline to the measured work.** History error
+   rates: `eval` 10.7%, `bash` 4.8% — most are deadline/timing mistakes.
+
 ## Resources
 
 - **Main guide**: `docs/cultivating-ml-agent-expert.md` (1088 lines)
