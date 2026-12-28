@@ -14,7 +14,13 @@ from __future__ import annotations
 from typing import Optional
 
 import numpy as np
-from sklearn.model_selection import GroupKFold, KFold, StratifiedKFold
+
+
+def _sklearn_splitters():
+    """Lazy sklearn import: importing this module must not pay sklearn's
+    ~1.2s import cost (framework.src.ir.runner imports splits at module level)."""
+    from sklearn.model_selection import GroupKFold, KFold, StratifiedKFold
+    return GroupKFold, KFold, StratifiedKFold
 
 
 def _check_y(y: np.ndarray) -> np.ndarray:
@@ -45,6 +51,7 @@ def stratified_folds(
     y = _check_y(y)
     if _looks_like_regression(y):
         return kfold_folds(y.size, n_folds=n_folds, random_state=random_state)
+    _, _, StratifiedKFold = _sklearn_splitters()
     skf = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=random_state)
     return list(skf.split(np.zeros(len(y)), y))
 
@@ -55,6 +62,7 @@ def kfold_folds(
     random_state: int = 42,
 ) -> list[tuple[np.ndarray, np.ndarray]]:
     """Plain shuffled KFold."""
+    _, KFold, _ = _sklearn_splitters()
     kf = KFold(n_splits=n_folds, shuffle=True, random_state=random_state)
     return list(kf.split(np.zeros(n_samples)))
 
@@ -92,6 +100,7 @@ def group_folds(
         raise ValueError(
             f"group strategy needs >= {n_folds} groups, got {n_groups}"
         )
+    GroupKFold, _, _ = _sklearn_splitters()
     gkf = GroupKFold(n_splits=n_folds)
     return list(gkf.split(np.zeros(len(groups)), groups=groups))
 
