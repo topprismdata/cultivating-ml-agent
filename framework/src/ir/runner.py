@@ -52,8 +52,6 @@ from typing import Any, Callable, Mapping, Optional
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.linear_model import Ridge
 
 from .experiment_ir import (
     ContentHashMismatch,
@@ -183,12 +181,14 @@ def evidence_content_hash(evidence: Mapping[str, Any]) -> str:
 def _make_ridge(params: Mapping[str, Any], seed: int) -> Ridge:
     """sklearn Ridge; params passed through (e.g. alpha). Closed-form and
     deterministic, so no seed is consumed."""
+    from sklearn.linear_model import Ridge  # lazy: import cost ~1.2s
     return Ridge(**dict(params))
 
 
 def _make_hgb(params: Mapping[str, Any], seed: int) -> HistGradientBoostingRegressor:
     """HistGradientBoostingRegressor; params passed through, with
     random_state defaulting to the derived fold seed when absent."""
+    from sklearn.ensemble import HistGradientBoostingRegressor  # lazy: import cost ~1.2s
     resolved = dict(params)
     resolved.setdefault("random_state", seed)
     return HistGradientBoostingRegressor(**resolved)
