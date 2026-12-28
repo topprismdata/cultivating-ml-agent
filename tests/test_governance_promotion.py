@@ -56,6 +56,9 @@ FRESH_TS = "2026-09-01T00:00:00+00:00"
 CAPABILITY_ID = "cap-demo-tabular-skill"
 
 
+_ANF_SYNCED = False
+
+
 def anf_schema_or_none(name):
     """Locate (or fetch) a real upstream ANF schema; None if unavailable.
 
@@ -63,9 +66,16 @@ def anf_schema_or_none(name):
     never updates silently validates against a superseded contract (observed
     2026-10-13 during the ADR-002 enum change). If the refresh fails (no
     network) the existing copy is still returned — best effort, same as before.
+
+    The refresh runs at most once per process: both TestAnfSchema tests share
+    one fetch instead of paying a second network round-trip (measured: 1.66s
+    + 1.37s -> 1 fetch).
     """
+    global _ANF_SYNCED
     repo_root = ANF_SCHEMA_DIR.parent
     path = ANF_SCHEMA_DIR / name
+    if _ANF_SYNCED:
+        return path if path.exists() else None
     if not path.exists():
         subprocess.run(
             ["git", "clone", "--depth", "1", ANF_REPO_URL, str(repo_root)],
@@ -80,6 +90,8 @@ def anf_schema_or_none(name):
             ["git", "-C", str(repo_root), "reset", "--hard", "origin/main"],
             capture_output=True,
         )
+    if path.exists():
+        _ANF_SYNCED = True
     return path if path.exists() else None
 
 
