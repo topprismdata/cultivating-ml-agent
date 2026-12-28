@@ -152,3 +152,37 @@ def test_art_git_revision_consistency(tmp_path):
                                      sha256=hashlib.sha256(b"lesson v2\n").hexdigest())]})
     c = codes(val.validate_ledger(ledger.load_ledger(tmp_path), ONTO, VOCAB, kb_root=tmp_path))
     assert "ART_REVISION_MISMATCH" in c
+
+
+def test_shallow_clone_marks_git_revision_unchecked_not_hard(tmp_path):
+    """CI checks out shallow (fetch-depth 1): old revisions aren't in the clone.
+    ART_REVISION_MISMATCH must not fire there; degrade to WARN ART_GIT_UNCHECKED."""
+    import hashlib
+    import subprocess
+    import test_kb_ledger as L
+    src = tmp_path / "src"
+    src.mkdir()
+    subprocess.run(["git", "init", "-q", str(src)], check=True)
+    doc = src / "lesson.md"
+    doc.write_bytes(b"lesson v1\n")
+    subprocess.run(["git", "-C", str(src), "add", "lesson.md"], check=True)
+    subprocess.run(["git", "-C", str(src), "-c", "user.email=t@t", "-c", "user.name=t",
+                    "commit", "-q", "-m", "v1"], check=True)
+    rev1 = subprocess.run(["git", "-C", str(src), "rev-parse", "HEAD"],
+                          capture_output=True, text=True, check=True).stdout.strip()
+    doc.write_bytes(b"lesson v2\n")
+    subprocess.run(["git", "-C", str(src), "add", "lesson.md"], check=True)
+    subprocess.run(["git", "-C", str(src), "-c", "user.email=t@t", "-c", "user.name=t",
+                    "commit", "-q", "-m", "v2"], check=True)
+    shallow = tmp_path / "shallow"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", src.as_uri(), str(shallow)], check=True)
+    d = L.scaffold(shallow)
+    art = {"id": "ART:t:shallow", "type": "EvidenceArtifact", "path": "lesson.md",
+           "sha256": hashlib.sha256(b"lesson v2\n").hexdigest(), "role": "LESSON_DOC",
+           "recoverable_from": "git", "revision": rev1}
+    L.write_rows(d, {"assets": [art]})
+    fs = val.validate_ledger(ledger.load_ledger(shallow), ONTO, VOCAB, kb_root=shallow)
+    c = codes(fs)
+    assert "ART_GIT_UNCHECKED" in c
+    assert "ART_REVISION_MISMATCH" not in c
+    assert not val.has_hard(fs), [val.fmt(f) for f in fs if f.severity == "HARD"]

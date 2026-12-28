@@ -82,7 +82,17 @@ def _check_artifacts(ldg, kb_root, out):
                 out.append(Finding(WARN, "ART_GIT_UNCHECKED", f"{eid} git unavailable"))
                 continue
             if blob.returncode != 0:
-                out.append(Finding(HARD, "ART_REVISION_MISMATCH", f"{eid} {rev}:{rel} not in git"))
+                # 浅克隆（CI 默认 fetch-depth=1）里旧 revision 不可达属环境限制，不是账本缺陷：
+                # 降级为 WARN ART_GIT_UNCHECKED（与 git 不可用同码），完整克隆下仍是 HARD。
+                shallow = subprocess.run(
+                    ["git", "-C", str(base), "rev-parse", "--is-shallow-repository"],
+                    capture_output=True, text=True,
+                )
+                if shallow.returncode == 0 and shallow.stdout.strip() == "true":
+                    out.append(Finding(WARN, "ART_GIT_UNCHECKED",
+                                       f"{eid} {rev}:{rel} not reachable in shallow clone"))
+                else:
+                    out.append(Finding(HARD, "ART_REVISION_MISMATCH", f"{eid} {rev}:{rel} not in git"))
             elif hashlib.sha256(blob.stdout).hexdigest() != ent.get("sha256"):
                 out.append(Finding(HARD, "ART_REVISION_MISMATCH", f"{eid} git blob != recorded sha256"))
 
