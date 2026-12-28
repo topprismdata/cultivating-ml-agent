@@ -17,7 +17,16 @@ def test_real_seed_chain_complete_and_clean():
     ldg = ledger.load_ledger()
     onto = onto_mod.load_ontology()
     vocab = onto_mod.load_state_vocab()
-    assert not val.has_hard(val.validate_ledger(ldg, onto, vocab))
+    findings = val.validate_ledger(ldg, onto, vocab)
+    # runs/ 下的实验大工件被 .gitignore 排除、不进仓库：只有跑过该 run 的机器上
+    # 才可取得。CI / 新克隆上这些 ART_UNOBTAINABLE 是 local-only，不算 HARD；
+    # 其余任何 HARD 仍然失败。
+    local_only = [
+        f for f in findings
+        if f.code == "ART_UNOBTAINABLE" and "path missing: runs/" in f.message
+    ]
+    remaining = [f for f in findings if f not in local_only]
+    assert not val.has_hard(remaining), remaining
     assert "ART:store-sales:lesson-doc" in ldg.entities
     plan = json.loads((ROOT / "kb" / "seed" / "seed-plan.json").read_text(encoding="utf-8"))
     art = next(e for e in plan["add_entities"] if e["id"] == "ART:store-sales:lesson-doc")
