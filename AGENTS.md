@@ -346,10 +346,10 @@ After completing an experiment or finding a breakthrough:
 
 ## Agent Runtime Discipline (measured from session history)
 
-Measured over 172 session transcripts (2026-09-26 → 2026-12-28; 14,253 bash calls):
+Measured over 172 local session transcripts (2026-09-26 → 2026-12-28):
 
-| tool | calls | wall-time |
-|------|------:|----------:|
+| tool | calls | cumulative call time |
+|------|------:|---------:|
 | wait | 1,270 | 83.1 h |
 | bash | 16,601 | 76.9 h |
 | eval | 2,646 | 26.8 h |
@@ -357,6 +357,10 @@ Measured over 172 session transcripts (2026-09-26 → 2026-12-28; 14,253 bash ca
 | write | 2,033 | 13.4 h |
 | read | 6,035 | 12.3 h |
 | edit | 3,473 | 8.3 h |
+
+Method: cumulative call time = sum over tool calls of (call → result) duration
+(bash uses its reported `wallTimeMs`). It is **not wall clock** — parallel calls
+in one assistant message are counted once per call.
 
 Rules that cut avoidable waiting and retries:
 
@@ -370,7 +374,7 @@ Rules that cut avoidable waiting and retries:
    failed with that argument error; use `name` + `ready` for servers and a
    plain finite command otherwise.
 4. **Size every `eval`/`bash` deadline to the measured work.** History error
-   rates: `eval` 10.7%, `bash` 4.8% — most are deadline/timing mistakes.
+   rates: `eval` 10.7%, `bash` 4.8%.
 
 ## Resources
 
